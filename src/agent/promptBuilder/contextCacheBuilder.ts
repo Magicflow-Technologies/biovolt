@@ -1,0 +1,130 @@
+import type {
+  LabFlagCode,
+  PrimarySkillId,
+  SecondarySkillId,
+} from '../../config/constants.js';
+import type {
+  BiologicalProfileRecord,
+  ConversationMessageRecord,
+  UserRecord,
+} from '../../db/types.js';
+import type { ClinicalGuardrailEvaluation } from '../guardrails/clinicalGuardrails.js';
+import type { SkillLoader } from '../loader/skillLoader.js';
+
+export interface LlmChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface ContextBuildInput {
+  skillLoader: SkillLoader;
+  primarySkills: readonly PrimarySkillId[];
+  secondarySkills: readonly SecondarySkillId[];
+  user: UserRecord;
+  profile: BiologicalProfileRecord;
+  labFlags: readonly LabFlagCode[];
+  guardrails: ClinicalGuardrailEvaluation;
+  recentMessages: readonly ConversationMessageRecord[];
+  currentUserMessage: string;
+  ephemeralLabSummary?: string | null;
+  thirdPartyDetected?: boolean;
+  historyLimit?: number;
+}
+
+export interface BuiltPromptMessages {
+  messages: LlmChatMessage[];
+  orderedPrimarySkills: PrimarySkillId[];
+  orderedSecondarySkills: SecondarySkillId[];
+}
+
+/**
+ * Constructor de mensajes optimizado para DeepSeek Context Caching:
+ * 1. `system` #1 (ESTÁTICO Y CACHEABLE): instructions.md + skills .md completos en orden determinista.
+ * 2. `system` #2 (DINÁMICO POR USUARIO): ficha biológica viva, lab flags, candados hardcoded y control de fases.
+ * 3. `messages` (HISTORIAL ACOTADO): últimos 10–12 mensajes + turno actual.
+ */
+export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromptMessages {
+  const { orderedPrimary, orderedSecondary, staticSystemContent } =
+    input.skillLoader.getStaticPromptBundle(input.primarySkills, input.secondarySkills);
+
+  const dynamicLines: string[] = [
+    '=== CONTEXTO DINÁMICO DEL USUARIO (NO CACHEABLE) ===',
+    `Nombre: ${input.user.full_name ?? 'Usuario'}`,
+    `Estado actual: ${input.user.status}`,
+    `Semáforo clínico efectivo: ${input.guardrails.forcedTrafficLight ?? input.user.traffic_light}`,
+    `Línea base bloqueada (baseline_locked): ${input.user.baseline_locked ? 'TRUE' : 'FALSE'}`,
+    `Inicio de fase (phase_started_at): ${input.user.phase_started_at ?? 'No iniciada'}`,
+    `Próxima evaluación (next_evaluation_at): ${input.user.next_evaluation_at ?? 'Pendiente'}`,
+    `Plan: ${input.user.plan_type} (suscripción: ${input.user.subscription_status})`,
+    '',
+    '### FICHA BIOLÓGICA VIVA',
+    `- Edad: ${input.profile.age ?? 'No registrada'}`,
+    `- Sexo: ${input.profile.sex ?? 'No registrado'}`,
+    `- Región Perú: ${input.profile.region_peru ?? 'No registrada'}`,
+    `- Condiciones confirmadas (baseline_conditions): ${
+      input.profile.baseline_conditions.length > 0
+        ? input.profile.baseline_conditions.join(', ')
+        : 'Ninguna registrada'
+    }`,
+    `- Medicamentos actuales: ${
+      input.profile.medications.length > 0
+        ? input.profile.medications.join(', ')
+        : 'Ninguno registrado'
+    }`,
+    `- Preferencias alimentarias: ${JSON.stringify(input.profile.dietary_preferences)}`,
+    `- Objetivos actuales: ${input.profile.current_goals ?? 'No registrados'}`,
+    `- Códigos de laboratorio confirmados (user_lab_flags): ${
+      input.labFlags.length > 0 ? input.labFlags.join(', ') : 'Ninguno'
+    }`,
+  ];
+
+  if (input.profile.pending_profile_confirmations.length > 0) {
+    const pendingSummary = input.profile.pending_profile_confirmations
+      .map((p) => `${p.kind}=${p.value} (${p.label})`)
+      .join('; ');
+    dynamicLines.push(
+      '',
+      '### RF-05 — CONFIRMACIONES PENDIENTES DEL TITULAR',
+      `Pendientes de confirmación expresa antes de guardar: ${pendingSummary}`,
+      'Instrucción obligatoria: pide confirmación explícita al titular de que son datos propios antes de asumirlos en su plan.'
+    );
+  }
+
+  if (input.thirdPartyDetected) {
+    dynamicLines.push(
+      '',
+      '### ALERTA RF-05 — CONSULTA POR UN TERCERO DETECTADA',
+      'El mensaje menciona a un familiar o tercero. PROHIBIDO dar protocolo personalizado para el tercero o guardar datos en la ficha del titular. Explica la regla de seguridad de 1 número = 1 ficha y ofrece Plan Familiar (salvo urgencia médica, en cuyo caso deriva a urgencias sin vender).'
+    );
+  }
+
+  if (input.ephemeralLabSummary) {
+    dynamicLines.push(
+      '',
+      '### EXTRACCIÓN EFÍMERA DE EXAMEN CLÍNICO (SOLO RAM — ARCHIVO YA PURGADO)',
+      'Avisa brevemente al usuario que el archivo ya fue eliminado de memoria por privacidad, explica en lenguaje simple sin diagnosticar, destaca primero lo favorable y pide confirmación expresa (RF-05) antes de guardar etiquetas en su ficha.',
+      input.ephemeralLabSummary
+    );
+  }
+
+  dynamicLines.push('', input.guardrails.promptInjectionBlock);
+
+  const limit = input.historyLimit ?? 12;
+  const trimmedHistory = input.recentMessages.slice(-limit).map((m) => ({
+    role: m.role,
+    content: m.content,
+  }));
+
+  const messages: LlmChatMessage[] = [
+    { role: 'system', content: staticSystemContent },
+    { role: 'system', content: dynamicLines.join('\n') },
+    ...trimmedHistory,
+    { role: 'user', content: input.currentUserMessage },
+  ];
+
+  return {
+    messages,
+    orderedPrimarySkills: orderedPrimary,
+    orderedSecondarySkills: orderedSecondary,
+  };
+}

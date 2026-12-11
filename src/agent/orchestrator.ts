@@ -1,0 +1,321 @@
+import type { PrimarySkillId, SecondarySkillId } from '../config/constants.js';
+import type { ConversationRepository } from '../db/repositories/conversationRepository.js';
+import type { LabFlagRepository } from '../db/repositories/labFlagRepository.js';
+import type { ProfileRepository } from '../db/repositories/profileRepository.js';
+import type { UserRepository } from '../db/repositories/userRepository.js';
+import type { MediaType, RouterUrgency } from '../db/types.js';
+import type { ConversationalLlmClient } from './deepseekClient.js';
+import type {
+  EphemeralLabExtractionResult,
+  EphemeralLabProcessor,
+  MediaBufferFetcher,
+} from './ephemeralLabProcessor/ephemeralLabProcessor.js';
+import {
+  evaluateClinicalGuardrails,
+  validateResponseAgainstGuardrails,
+} from './guardrails/clinicalGuardrails.js';
+import {
+  mentionsThirdParty,
+  Rf05Manager,
+} from './guardrails/rf05Manager.js';
+import { validateAndSanitizeWhiteLabel } from './guardrails/whiteLabelValidator.js';
+import type { SkillLoader } from './loader/skillLoader.js';
+import { buildContextCachedMessages } from './promptBuilder/contextCacheBuilder.js';
+import { SkillRouter } from './router/semanticRouter.js';
+
+export interface TurnInput {
+  phoneNumber: string;
+  fullName?: string;
+  messageText: string;
+  mediaType?: MediaType;
+  waMessageId?: string | null;
+  clinicalMedia?: {
+    fetcher: MediaBufferFetcher;
+    mediaIdOrUrl: string;
+  };
+  /** Alternativa directa para pruebas unitarias en memoria */
+  clinicalMediaBuffer?: {
+    buffer: Buffer;
+    mimeType: string;
+  };
+}
+
+export interface TurnOutput {
+  replyText: string;
+  loadedPrimarySkills: PrimarySkillId[];
+  loadedSecondarySkills: SecondarySkillId[];
+  urgency: RouterUrgency;
+  guardrailsTriggered: string[];
+  whiteLabelSanitized: boolean;
+  quotaExceeded: boolean;
+  cachedPromptTokens: number;
+  promptTokens: number;
+}
+
+export interface OrchestratorDependencies {
+  skillLoader: SkillLoader;
+  llmClient: ConversationalLlmClient;
+  userRepo: UserRepository;
+  profileRepo: ProfileRepository;
+  labFlagRepo: LabFlagRepository;
+  conversationRepo: ConversationRepository;
+  ephemeralLabProcessor: EphemeralLabProcessor;
+  config: {
+    monthlyQuotaPlanBasico: number;
+    monthlyQuotaPlanFamiliar: number;
+    leadMaxMessages: number;
+    conversationHistoryLimit: number;
+  };
+}
+
+export class AgentOrchestrator {
+  private readonly router: SkillRouter;
+  private readonly rf05Manager: Rf05Manager;
+
+  constructor(private readonly deps: OrchestratorDependencies) {
+    this.router = new SkillRouter(deps.llmClient);
+    this.rf05Manager = new Rf05Manager(deps.profileRepo, deps.labFlagRepo);
+  }
+
+  async handleTurn(input: TurnInput): Promise<TurnOutput> {
+    // 0. Idempotencia básica por wa_message_id (evita duplicados por reintentos de Meta)
+    if (input.waMessageId) {
+      const alreadyProcessed = await this.deps.conversationRepo.hasProcessedWaMessageId(
+        input.waMessageId
+      );
+      if (alreadyProcessed) {
+        return {
+          replyText: '',
+          loadedPrimarySkills: [],
+          loadedSecondarySkills: [],
+          urgency: 'LOW',
+          guardrailsTriggered: [],
+          whiteLabelSanitized: false,
+          quotaExceeded: false,
+          cachedPromptTokens: 0,
+          promptTokens: 0,
+        };
+      }
+    }
+
+    // 1. Cargar usuario, ficha biológica y lab flags confirmados
+    let user = await this.deps.userRepo.findOrCreateByPhone(input.phoneNumber, input.fullName);
+    let profile = await this.deps.profileRepo.getOrCreateByUserId(user.id);
+    let labFlags = await this.deps.labFlagRepo.getConfirmedFlagsByUserId(user.id);
+
+    // 2. Control de cuotas (LEAD vs suscriptores activos)
+    if (user.status === 'LEAD') {
+      if (user.lead_message_count >= this.deps.config.leadMaxMessages) {
+        const leadCapMsg =
+          'Hemos completado los mensajes de orientación inicial. Para activar tu ficha biológica personalizada y acompañamiento diario (Plan Básico S/ 30 mensuales), completa tu suscripción en el enlace de registro y retomamos de inmediato.';
+        return {
+          replyText: leadCapMsg,
+          loadedPrimarySkills: ['00-embudo-cierre'],
+          loadedSecondarySkills: [],
+          urgency: 'LOW',
+          guardrailsTriggered: [],
+          whiteLabelSanitized: false,
+          quotaExceeded: true,
+          cachedPromptTokens: 0,
+          promptTokens: 0,
+        };
+      }
+      await this.deps.userRepo.incrementLeadMessageCount(user.id);
+    } else if (user.status !== 'BLOQUEADO_ROJO') {
+      const limit =
+        user.plan_type === 'PLAN_FAMILIAR'
+          ? this.deps.config.monthlyQuotaPlanFamiliar
+          : this.deps.config.monthlyQuotaPlanBasico;
+
+      const quota = await this.deps.userRepo.consumeMonthlyQuota(user.id, limit);
+      if (!quota.allowed) {
+        const quotaMsg =
+          'Has alcanzado el límite de mensajes incluidos en tu ciclo mensual actual. Tu cuota se renovará automáticamente en tu próxima fecha de corte; si necesitas soporte o ampliar tu plan, avísanos para derivarte con un asesor.';
+        return {
+          replyText: quotaMsg,
+          loadedPrimarySkills: [],
+          loadedSecondarySkills: [],
+          urgency: 'LOW',
+          guardrailsTriggered: [],
+          whiteLabelSanitized: false,
+          quotaExceeded: true,
+          cachedPromptTokens: 0,
+          promptTokens: 0,
+        };
+      }
+    }
+
+    // 3. Procesamiento efímero en RAM si llega examen clínico (PDF/imagen)
+    const hasClinicalMedia = Boolean(input.clinicalMedia || input.clinicalMediaBuffer);
+    let labResult: EphemeralLabExtractionResult | null = null;
+
+    if (input.clinicalMedia) {
+      labResult = await this.deps.ephemeralLabProcessor.downloadAndProcess(
+        input.clinicalMedia.fetcher,
+        input.clinicalMedia.mediaIdOrUrl
+      );
+    } else if (input.clinicalMediaBuffer) {
+      labResult = await this.deps.ephemeralLabProcessor.processBuffer(
+        input.clinicalMediaBuffer.buffer,
+        input.clinicalMediaBuffer.mimeType
+      );
+    }
+
+    // Registrar categorías desconocidas sin PII en suggested_lab_categories
+    if (labResult && labResult.suggestedUnknownCategories.length > 0) {
+      for (const unknown of labResult.suggestedUnknownCategories) {
+        await this.deps.labFlagRepo.recordSuggestedLabCategory(
+          unknown.normalizedKey,
+          unknown.suggestedName,
+          unknown.contextHint
+        );
+      }
+    }
+
+    // 4. Protocolo RF-05: resolver confirmaciones pendientes antes de enrutar
+    const isThirdParty = mentionsThirdParty(input.messageText);
+    const rf05Resolution = await this.rf05Manager.resolvePendingIfAnswered(
+      user.id,
+      profile,
+      input.messageText
+    );
+    if (rf05Resolution.action === 'CONFIRMED_AND_PERSISTED') {
+      profile = await this.deps.profileRepo.getOrCreateByUserId(user.id);
+      labFlags = await this.deps.labFlagRepo.getConfirmedFlagsByUserId(user.id);
+    } else if (rf05Resolution.action === 'REJECTED_OR_THIRD_PARTY_CLEARED') {
+      profile = await this.deps.profileRepo.getOrCreateByUserId(user.id);
+    }
+
+    // 5. Enrutamiento 3 capas (Prioridad 1 Seguridad/Labs → Prioridad 2 Estado → Prioridad 3 DeepSeek JSON)
+    const route = await this.router.route({
+      user,
+      profile,
+      messageText: input.messageText,
+      hasClinicalMedia,
+    });
+
+    // 6. Proponer actualizaciones pendientes RF-05 (sin escribir directo en ficha ni user_lab_flags)
+    if (!isThirdParty) {
+      const proposedConditions = route.detected_new_conditions;
+      const proposedFlags = labResult?.proposedLabFlags ?? [];
+
+      if (proposedConditions.length > 0 || proposedFlags.length > 0) {
+        const updatedPending = await this.rf05Manager.stageProposedUpdates(user.id, profile, {
+          conditions: proposedConditions,
+          labFlags: proposedFlags,
+          source: labResult ? 'ephemeral_lab' : 'conversation',
+        });
+        profile = {
+          ...profile,
+          pending_profile_confirmations: updatedPending,
+        };
+      }
+    }
+
+    // 7. Evaluar Candados Clínicos Duros (Hardcoded)
+    // Si en el turno actual se mencionó trasplante (aunque aún no confirmado), aplicar candado inmediato
+    const effectiveConditionsForSafety = route.detected_new_conditions.includes(
+      'trasplante_inmunosupresores'
+    )
+      ? Array.from(new Set([...profile.baseline_conditions, 'trasplante_inmunosupresores']))
+      : profile.baseline_conditions;
+
+    const guardrails = evaluateClinicalGuardrails(
+      user,
+      { ...profile, baseline_conditions: effectiveConditionsForSafety },
+      labFlags
+    );
+
+    // Forzar semáforo ROJO en BD si los candados lo exigen (ej. trasplante_inmunosupresores)
+    if (
+      (guardrails.forcedTrafficLight && guardrails.forcedTrafficLight !== user.traffic_light) ||
+      (guardrails.forcedStatus && guardrails.forcedStatus !== user.status)
+    ) {
+      user = await this.deps.userRepo.updateTrafficLightAndStatus(user.id, {
+        traffic_light: guardrails.forcedTrafficLight ?? user.traffic_light,
+        status: guardrails.forcedStatus ?? user.status,
+      });
+    }
+
+    // 8. Leer ventana deslizante de historial y construir mensajes con DeepSeek Context Caching
+    const recentMessages = await this.deps.conversationRepo.getRecentMessages(
+      user.id,
+      this.deps.config.conversationHistoryLimit
+    );
+
+    const built = buildContextCachedMessages({
+      skillLoader: this.deps.skillLoader,
+      primarySkills: route.primary_skills,
+      secondarySkills: route.secondary_skills,
+      user,
+      profile,
+      labFlags,
+      guardrails,
+      recentMessages,
+      currentUserMessage: input.messageText,
+      ephemeralLabSummary: labResult?.educationalSummaryForPrompt ?? null,
+      thirdPartyDetected: isThirdParty,
+      historyLimit: this.deps.config.conversationHistoryLimit,
+    });
+
+    // 9. Invocar DeepSeek API (temperatura 0.5)
+    const llmReply = await this.deps.llmClient.generateReply(built.messages, 0.5);
+
+    // 10. Post-validación de candados clínicos + 100 % Marca Blanca
+    let finalReply = llmReply.content;
+    const postGuardrailCheck = validateResponseAgainstGuardrails(finalReply, guardrails);
+    if (!postGuardrailCheck.safe && postGuardrailCheck.safeFallbackResponse) {
+      finalReply = postGuardrailCheck.safeFallbackResponse;
+    }
+
+    const whiteLabel = validateAndSanitizeWhiteLabel(finalReply);
+    finalReply = whiteLabel.sanitizedText;
+
+    // 11. Persistir turno conversacional (sin almacenar archivos ni valores crudos del examen)
+    const userMessageContentToStore = hasClinicalMedia
+      ? `${input.messageText} [Archivo clínico procesado de forma efímera y eliminado de RAM]`
+      : input.messageText;
+
+    await this.deps.conversationRepo.saveMessage({
+      userId: user.id,
+      role: 'user',
+      content: userMessageContentToStore,
+      mediaType: input.mediaType ?? 'text',
+      waMessageId: input.waMessageId ?? null,
+    });
+
+    const savedAssistantMsg = await this.deps.conversationRepo.saveMessage({
+      userId: user.id,
+      role: 'assistant',
+      content: finalReply,
+      mediaType: 'text',
+    });
+
+    // 12. Auditoría técnica
+    await this.deps.conversationRepo.logAgentAudit({
+      user_id: user.id,
+      conversation_message_id: savedAssistantMsg.id,
+      loaded_primary_skills: built.orderedPrimarySkills,
+      loaded_secondary_skills: built.orderedSecondarySkills,
+      router_urgency: route.urgency,
+      guardrails_triggered: guardrails.activeCodes,
+      prompt_tokens: llmReply.usage.promptTokens,
+      cached_prompt_tokens: llmReply.usage.cachedPromptTokens,
+      completion_tokens: llmReply.usage.completionTokens,
+      latency_ms: llmReply.usage.latencyMs,
+      white_label_sanitized: !whiteLabel.valid,
+    });
+
+    return {
+      replyText: finalReply,
+      loadedPrimarySkills: built.orderedPrimarySkills,
+      loadedSecondarySkills: built.orderedSecondarySkills,
+      urgency: route.urgency,
+      guardrailsTriggered: guardrails.activeCodes,
+      whiteLabelSanitized: !whiteLabel.valid,
+      quotaExceeded: false,
+      cachedPromptTokens: llmReply.usage.cachedPromptTokens,
+      promptTokens: llmReply.usage.promptTokens,
+    };
+  }
+}
