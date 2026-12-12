@@ -13,8 +13,8 @@ services:
       PORT: 3000
       AGENT_DIR: /app/agent
     ports:
-      # Cambia HOST_PORT en .env si el 3000 ya está ocupado en tu VPS de pruebas
-      - "127.0.0.1:${HOST_PORT:-3010}:3000"
+      # Por defecto solo localhost; con Nginx Proxy Manager en Docker usa BIND_HOST=172.18.0.1 en .env
+      - "${BIND_HOST:-127.0.0.1}:${HOST_PORT:-3010}:3000"
     logging:
       driver: "json-file"
       options:
