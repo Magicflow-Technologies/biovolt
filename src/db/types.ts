@@ -25,6 +25,8 @@ export interface UserRecord {
   id: string;
   phone_number: string;
   full_name: string | null;
+  email?: string | null;
+  password_hash?: string | null;
   status: UserStatus;
   traffic_light: TrafficLight;
   phase_started_at: string | null;

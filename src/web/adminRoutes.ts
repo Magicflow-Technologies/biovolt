@@ -10,6 +10,7 @@ import {
   clearSessionCookie,
   extractJsonBody,
   getCookieFromRequest,
+  hashPassword,
   setSessionCookie,
   signSessionToken,
   timingSafeStringEqual,
@@ -45,6 +46,10 @@ const adminUserActionSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('RESET_QUOTA'),
+  }),
+  z.object({
+    action: z.literal('SET_PASSWORD'),
+    newPassword: z.string().min(6, 'Mínimo 6 caracteres').max(72),
   }),
 ]);
 
@@ -303,6 +308,7 @@ function enrichUserQuota(
   return {
     id: row.user.id,
     fullName: row.user.full_name ?? 'Sin nombre',
+    email: row.user.email ?? null,
     phoneNumber: row.user.phone_number,
     status: row.user.status,
     trafficLight: row.user.traffic_light,
@@ -435,6 +441,7 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
       enriched = enriched.filter(
         (u) =>
           u.fullName.toLowerCase().includes(q) ||
+          (u.email ?? '').toLowerCase().includes(q) ||
           u.phoneNumber.toLowerCase().includes(q) ||
           (u.regionPeru ?? '').toLowerCase().includes(q)
       );
@@ -529,14 +536,18 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
         lead_message_count: 0,
         quota_reset_at: nextQuotaReset,
       };
+    } else if (payload.action === 'SET_PASSWORD') {
+      updates = {
+        password_hash: hashPassword(payload.newPassword),
+      };
     }
 
     const updated = await options.store.updateUserFields(existing.id, updates);
-    await options.store.logAdminAction(existing.id, payload.action, {
-      previousStatus: existing.status,
-      newStatus: updated.status,
-      updates,
-    });
+    const sanitizedDetails =
+      payload.action === 'SET_PASSWORD'
+        ? { passwordReset: true }
+        : { previousStatus: existing.status, newStatus: updated.status, updates };
+    await options.store.logAdminAction(existing.id, payload.action, sanitizedDetails);
 
     let whatsappNotified = false;
     if (notifyText) {

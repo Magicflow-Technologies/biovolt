@@ -199,53 +199,71 @@
 
     <main class="portal-shell">
       <div class="container">
-        <!-- LOGIN POR OTP WHATSAPP -->
+        <!-- LOGIN CON CORREO Y CONTRASEÑA -->
         <section id="loginView" class="auth-card" hidden>
-          <span class="pill">Acceso sin contraseña</span>
+          <span class="pill">Portal del Usuario</span>
           <h2 style="font-size: 1.7rem">Ingresa a tu perfil BioVolt</h2>
           <p class="form-help">
-            Te enviaremos un código de 6 dígitos directamente a tu WhatsApp registrado.
+            Usa el correo y contraseña que creaste al registrarte. Así mantenemos tu chat de
+            WhatsApp limpio solo para tu acompañamiento.
           </p>
 
-          <form id="otpRequestForm">
+          <form id="portalLoginForm">
             <div class="field">
-              <label for="loginPhone">Tu número de WhatsApp (Perú)</label>
-              <div class="phone-input-wrap">
-                <span class="phone-prefix">+51</span>
-                <input
-                  id="loginPhone"
-                  type="tel"
-                  required
-                  placeholder="941 523 331"
-                  autocomplete="tel"
-                />
-              </div>
-            </div>
-            <button id="requestOtpBtn" type="submit" class="btn btn-primary btn-block btn-lg">
-              Enviar código por WhatsApp
-            </button>
-          </form>
-
-          <form id="otpVerifyForm" hidden style="margin-top: 18px">
-            <div class="field">
-              <label for="otpCode">Código de 6 dígitos recibido en WhatsApp</label>
+              <label for="loginEmail">Correo electrónico</label>
               <input
-                id="otpCode"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
+                id="loginEmail"
+                type="email"
                 required
-                placeholder="123456"
+                placeholder="tu@correo.com"
+                autocomplete="email"
               />
             </div>
-            <button id="verifyOtpBtn" type="submit" class="btn btn-wa btn-block btn-lg">
+
+            <div class="field">
+              <label for="loginPassword">Contraseña</label>
+              <input
+                id="loginPassword"
+                type="password"
+                required
+                placeholder="Tu contraseña"
+                autocomplete="current-password"
+              />
+            </div>
+
+            <div id="authMsg" class="alert alert-error" hidden></div>
+
+            <button id="loginBtn" type="submit" class="btn btn-primary btn-block btn-lg">
               Entrar a mi perfil
             </button>
           </form>
 
-          <div id="authMsg" class="alert" hidden style="margin-top: 14px"></div>
+          <div
+            style="
+              margin-top: 18px;
+              padding-top: 14px;
+              border-top: 1px solid var(--border);
+              font-size: 0.88rem;
+              color: var(--muted);
+            "
+          >
+            <p style="margin: 0 0 8px">
+              <strong>¿Olvidaste tu contraseña?</strong> Escríbenos a soporte por WhatsApp y te la
+              restablecemos al instante:
+            </p>
+            <a
+              id="forgotSupportLink"
+              href="https://wa.me/51941523331?text=Hola%2C%20olvid%C3%A9%20mi%20contrase%C3%B1a%20de%20acceso%20al%20perfil%20web%20de%20BioVolt.%20%C2%BFMe%20ayudas%20a%20restablecerla%3F"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-outline btn-sm btn-block"
+            >
+              Recuperar clave con Soporte (+51 941 523 331)
+            </a>
+          </div>
+
           <p class="hint" style="margin-top: 14px">
-            ¿Aún no estás registrado? <a href="/registro">Completa tu filtro inicial aquí</a>.
+            ¿Aún no tienes cuenta? <a href="/registro">Regístrate y haz tu filtro inicial aquí</a>.
           </p>
         </section>
 

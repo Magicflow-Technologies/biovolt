@@ -137,6 +137,7 @@
             <td>
               <strong>${escapeHtml(u.fullName)}</strong>
               <div style="color: var(--muted); font-size:0.82rem">+${escapeHtml(u.phoneNumber)}</div>
+              ${u.email ? `<div style="color: var(--primary); font-size:0.78rem">${escapeHtml(u.email)}</div>` : ''}
               <div style="color: var(--muted); font-size:0.78rem">${escapeHtml(u.regionPeru || 'Sin región')}${u.age ? ` · ${u.age} años` : ''}</div>
             </td>
             <td>
@@ -167,6 +168,9 @@
                 </button>
                 <button class="btn btn-outline btn-xs" data-action="RESET_QUOTA" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
                   ↻ Reset cuota
+                </button>
+                <button class="btn btn-ghost btn-xs" data-action="SET_PASSWORD" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
+                  🔑 Clave
                 </button>
                 <button class="btn btn-ghost btn-xs" data-action="SET_PHASE_2" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
                   Fase 2
@@ -246,6 +250,14 @@
     } else if (action === 'RESET_QUOTA') {
       if (!confirm(`¿Resetear contador de mensajes de ${name} a 0?`)) return;
       body = { action: 'RESET_QUOTA' };
+    } else if (action === 'SET_PASSWORD') {
+      const newPassword = prompt(`Ingresa la nueva contraseña temporal para ${name} (mínimo 6 caracteres):`);
+      if (!newPassword) return;
+      if (newPassword.length < 6) {
+        showFeedback('La contraseña debe tener al menos 6 caracteres.', true);
+        return;
+      }
+      body = { action: 'SET_PASSWORD', newPassword };
     } else if (action === 'SET_PHASE_2') {
       body = { action: 'SET_PHASE', status: 'ACTIVO_FASE_2' };
     } else if (action === 'SET_PHASE_3') {

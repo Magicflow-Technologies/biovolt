@@ -41,6 +41,8 @@ describe('Plantillas de WhatsApp Meta (Bienvenida al registrarse)', () => {
       payload: {
         fullName: 'Maycol',
         phoneNumber: '941523331',
+        email: 'maycol@biovolt.pe',
+        password: 'claveSegura2026',
         age: 32,
         sex: 'M',
         regionPeru: 'Costa',
@@ -70,6 +72,8 @@ describe('Plantillas de WhatsApp Meta (Bienvenida al registrarse)', () => {
       payload: {
         fullName: 'Paciente Trasplante',
         phoneNumber: '988111222',
+        email: 'trasplante@biovolt.pe',
+        password: 'claveSegura2026',
         age: 50,
         sex: 'F',
         regionPeru: 'Sierra',

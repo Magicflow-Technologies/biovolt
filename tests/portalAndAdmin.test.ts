@@ -10,8 +10,10 @@ import {
 import { registerPortalRoutes, type PortalStore } from '../src/web/portalRoutes.js';
 import {
   ADMIN_SESSION_COOKIE,
+  hashPassword,
   signSessionToken,
   USER_SESSION_COOKIE,
+  verifyPassword,
   verifySessionToken,
 } from '../src/web/sessionAuth.js';
 
@@ -76,16 +78,17 @@ describe('Portal de Usuario (/app) + Panel de Administración (/admin)', () => {
     expect(verifySessionToken(expired, secret, 'user')).toBeNull();
   });
 
-  it('flujo OTP WhatsApp en /app y datos curiosos respetan bloqueo de sodio en hipertensión', async () => {
+  it('flujo login correo+contraseña en /app (sin ensuciar WhatsApp) y datos curiosos seguros', async () => {
     const app = Fastify();
-    const user = makeUser();
+    const user = makeUser({
+      email: 'maycol@biovolt.pe',
+      password_hash: hashPassword('ClaveSegura2026'),
+    });
     const profile = makeProfile();
-    const sentMessages: Array<{ to: string; text: string }> = [];
-    let storedOtpHash = '';
 
     const portalStore: PortalStore = {
-      async findUserByPhone(phone) {
-        return phone === user.phone_number ? user : null;
+      async findUserByEmail(email) {
+        return email.toLowerCase() === user.email ? user : null;
       },
       async findUserById(id) {
         return id === user.id ? user : null;
@@ -103,53 +106,41 @@ describe('Portal de Usuario (/app) + Panel de Administración (/admin)', () => {
           lastInteractionAt: new Date().toISOString(),
         };
       },
-      async saveOtpCode(input) {
-        storedOtpHash = input.codeHash;
-      },
-      async verifyAndConsumeOtp(_phone, hash) {
-        if (hash === storedOtpHash) {
-          return { ok: true, userId: user.id };
-        }
-        return { ok: false, reason: 'Código incorrecto' };
-      },
     };
 
     registerPortalRoutes(app, {
       webDir: path.resolve(process.cwd(), 'web'),
       store: portalStore,
-      whatsappProvider: {
-        async sendTextMessage(to, text) {
-          sentMessages.push({ to, text });
-        },
-      },
       sessionSecret: secret,
       isProduction: false,
       whatsappBotNumber: '51954750523',
+      supportWhatsappNumber: '51941523331',
       monthlyQuotaPlanBasico: 300,
       monthlyQuotaPlanFamiliar: 300,
       leadMaxMessages: 5,
     });
 
-    // 1. Solicitar OTP
-    const reqRes = await app.inject({
-      method: 'POST',
-      url: '/api/portal/request-otp',
-      payload: { phoneNumber: '941 523 331' },
-    });
-    expect(reqRes.statusCode).toBe(200);
-    expect(sentMessages).toHaveLength(1);
-    const codeMatch = sentMessages[0]!.text.match(/\*(\d{6})\*/);
-    expect(codeMatch).not.toBeNull();
-    const otpCode = codeMatch![1]!;
+    // 0. Verifica endpoint de soporte para recuperación de contraseña
+    const supRes = await app.inject({ method: 'GET', url: '/api/portal/support-info' });
+    expect(supRes.statusCode).toBe(200);
+    expect(supRes.json().supportWhatsappNumber).toBe('51941523331');
 
-    // 2. Verificar OTP y recibir cookie de sesión
-    const verRes = await app.inject({
+    // 1. Contraseña incorrecta -> 401
+    const badLogin = await app.inject({
       method: 'POST',
-      url: '/api/portal/verify-otp',
-      payload: { phoneNumber: '941523331', code: otpCode },
+      url: '/api/portal/login',
+      payload: { email: 'maycol@biovolt.pe', password: 'wrong-password' },
     });
-    expect(verRes.statusCode).toBe(200);
-    const setCookie = String(verRes.headers['set-cookie']);
+    expect(badLogin.statusCode).toBe(401);
+
+    // 2. Login correcto -> cookie de sesión HttpOnly
+    const okLogin = await app.inject({
+      method: 'POST',
+      url: '/api/portal/login',
+      payload: { email: 'MAYCOL@biovolt.pe', password: 'ClaveSegura2026' },
+    });
+    expect(okLogin.statusCode).toBe(200);
+    const setCookie = String(okLogin.headers['set-cookie']);
     expect(setCookie).toContain(`${USER_SESSION_COOKIE}=`);
 
     // 3. Consultar /api/portal/me con cookie válida
@@ -160,11 +151,10 @@ describe('Portal de Usuario (/app) + Panel de Administración (/admin)', () => {
     });
     expect(meRes.statusCode).toBe(200);
     const meBody = meRes.json();
-    expect(meBody.user.trafficLight).toBe('ROJO'); // forzado por hipertensión + FLAG_BP_HIGH
+    expect(meBody.user.trafficLight).toBe('ROJO');
     expect(meBody.usage.used).toBe(260);
     expect(meBody.usage.limit).toBe(300);
     expect(meBody.curiousFacts.length).toBeGreaterThanOrEqual(3);
-    // Verifica que las cápsulas respetan el bloqueo de sodio
     const hasSafeSodiumFact = meBody.curiousFacts.some(
       (f: { id: string }) => f.id === 'hydration-safe-sodium'
     );
@@ -325,6 +315,16 @@ describe('Portal de Usuario (/app) + Panel de Administración (/admin)', () => {
     expect(blockRes.statusCode).toBe(200);
     expect(leadUser.status).toBe('BLOQUEADO_ROJO');
     expect(leadUser.traffic_light).toBe('ROJO');
+
+    // 5B. Restablecer contraseña desde /admin (cuando el usuario escribe a soporte)
+    const resetPwdRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/admin/users/${leadUser.id}`,
+      headers: { cookie: adminCookie },
+      payload: { action: 'SET_PASSWORD', newPassword: 'NuevaClaveTemp99' },
+    });
+    expect(resetPwdRes.statusCode).toBe(200);
+    expect(verifyPassword('NuevaClaveTemp99', leadUser.password_hash)).toBe(true);
 
     // 6. Eliminar permanentemente de la BD
     const delRes = await app.inject({

@@ -91,6 +91,8 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
       payload: JSON.stringify({
         fullName: 'Maycol Test',
         phoneNumber: '941 523 331',
+        email: 'maycol@example.com',
+        password: 'miClaveSegura123',
         age: 32,
         sex: 'M',
         regionPeru: 'Costa',
@@ -108,6 +110,7 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
     expect(greenBody.canProceedToWhatsApp).toBe(true);
     expect(greenBody.whatsappUrl).toContain('https://wa.me/51954750523');
     expect(savedRecords).toHaveLength(1);
+    expect(String(savedRecords[0]?.passwordHash)).toMatch(/^scrypt\$/);
 
     // 3. Registro en ROJO (enfermedad renal) -> bloquea WhatsApp y sin enlace de venta
     const redRes = await app.inject({
@@ -117,6 +120,8 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
       payload: JSON.stringify({
         fullName: 'Paciente Renal',
         phoneNumber: '+51 988 777 666',
+        email: 'renal@example.com',
+        password: 'miClaveSegura123',
         age: 58,
         sex: 'F',
         regionPeru: 'Sierra',
@@ -142,6 +147,8 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
       payload: JSON.stringify({
         fullName: 'Sin Consentimiento',
         phoneNumber: '941523331',
+        email: 'noconsent@example.com',
+        password: 'miClaveSegura123',
         age: 30,
         sex: 'M',
         regionPeru: 'Costa',

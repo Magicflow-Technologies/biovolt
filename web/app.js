@@ -74,6 +74,9 @@
           <a href="${escapeHtml(data.whatsappUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-lg btn-block">
             Abrir WhatsApp y comenzar mi diagnóstico ahora →
           </a>
+          <a href="/app" class="btn btn-outline btn-block">
+            Ir a mi perfil web (con mi correo y contraseña)
+          </a>
           <small class="hint">
             Ya guardamos tu perfil para el número <strong>+${escapeHtml(data.normalizedPhone)}</strong>.
             Al abrir WhatsApp solo envía el mensaje sugerido y te responderemos en segundos.
@@ -109,6 +112,9 @@
 
     const fullName = document.getElementById('fullName').value.trim();
     const phoneNumber = document.getElementById('phoneNumber').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const passwordConfirm = document.getElementById('passwordConfirm').value;
     const ageRaw = document.getElementById('age').value.trim();
     const sex = document.getElementById('sex').value;
     const regionPeru = document.getElementById('regionPeru').value;
@@ -122,6 +128,18 @@
     }
     if (!phoneNumber) {
       showError('Por favor ingresa tu número de WhatsApp.');
+      return;
+    }
+    if (!email || !email.includes('@')) {
+      showError('Por favor ingresa un correo electrónico válido.');
+      return;
+    }
+    if (password.length < 6) {
+      showError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (password !== passwordConfirm) {
+      showError('Las contraseñas no coinciden. Verifica ambos campos.');
       return;
     }
     if (!ageRaw || Number(ageRaw) < 1 || Number(ageRaw) > 120) {
@@ -158,6 +176,8 @@
         body: JSON.stringify({
           fullName,
           phoneNumber,
+          email,
+          password,
           age: Number(ageRaw),
           sex,
           regionPeru,

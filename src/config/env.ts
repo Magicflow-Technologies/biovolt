@@ -51,6 +51,7 @@ const envSchema = z.object({
   WEB_REGISTRATION_URL: z.string().url().default('https://biovolt.dashbportal.com/registro'),
   PAYMENT_LINK_URL: z.string().url().default('https://biovolt.dashbportal.com/#planes'),
   WHATSAPP_BOT_NUMBER: z.string().default('51954750523'),
+  SUPPORT_WHATSAPP_NUMBER: z.string().default('51941523331'),
   PLAN_BASICO_PRICE_LABEL: z.string().default('S/ 30 al mes (~$9 USD)'),
   PLAN_FAMILIAR_PRICE_LABEL: z
     .string()

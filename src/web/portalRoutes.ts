@@ -6,28 +6,21 @@ import { evaluateClinicalGuardrails } from '../agent/guardrails/clinicalGuardrai
 import type { LabFlagCode } from '../config/constants.js';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { BiologicalProfileRecord, UserRecord } from '../db/types.js';
-import type { WhatsAppProvider } from '../whatsapp/types.js';
 import { buildPersonalizedCuriousFacts } from './curiousFacts.js';
-import { normalizeWhatsAppPhone } from './registerRoute.js';
 import {
   clearSessionCookie,
   extractJsonBody,
-  generateOtpCode,
   getCookieFromRequest,
-  hashOtpCode,
   setSessionCookie,
   signSessionToken,
   USER_SESSION_COOKIE,
+  verifyPassword,
   verifySessionToken,
 } from './sessionAuth.js';
 
-const requestOtpSchema = z.object({
-  phoneNumber: z.string().trim().min(7).max(25),
-});
-
-const verifyOtpSchema = z.object({
-  phoneNumber: z.string().trim().min(7).max(25),
-  code: z.string().trim().regex(/^\d{6}$/, 'El código debe tener 6 dígitos'),
+const portalLoginSchema = z.object({
+  email: z.string().trim().email('Ingresa un correo electrónico válido'),
+  password: z.string().min(1, 'Ingresa tu contraseña'),
 });
 
 export interface PortalStatsSummary {
@@ -37,28 +30,22 @@ export interface PortalStatsSummary {
 }
 
 export interface PortalStore {
-  findUserByPhone(phoneNumber: string): Promise<UserRecord | null>;
+  findUserByEmail(email: string): Promise<UserRecord | null>;
   findUserById(userId: string): Promise<UserRecord | null>;
   getProfileByUserId(userId: string): Promise<BiologicalProfileRecord | null>;
   getConfirmedLabFlags(userId: string): Promise<LabFlagCode[]>;
   getUserStats(userId: string): Promise<PortalStatsSummary>;
-  saveOtpCode(input: {
-    userId: string;
-    phoneNumber: string;
-    codeHash: string;
-    expiresAt: string;
-  }): Promise<void>;
-  verifyAndConsumeOtp(phoneNumber: string, codeHash: string): Promise<{ ok: boolean; userId?: string; reason?: string }>;
 }
 
 export class SupabasePortalStore implements PortalStore {
   constructor(private readonly supabase: AppSupabaseClient) {}
 
-  async findUserByPhone(phoneNumber: string): Promise<UserRecord | null> {
+  async findUserByEmail(email: string): Promise<UserRecord | null> {
+    const normalized = email.trim().toLowerCase();
     const { data, error } = await this.supabase
       .from('users')
       .select('*')
-      .eq('phone_number', phoneNumber)
+      .ilike('email', normalized)
       .maybeSingle();
     if (error) throw new Error(error.message);
     return data as UserRecord | null;
@@ -132,72 +119,15 @@ export class SupabasePortalStore implements PortalStore {
       lastInteractionAt: rows[0]?.created_at ? String(rows[0].created_at) : null,
     };
   }
-
-  async saveOtpCode(input: {
-    userId: string;
-    phoneNumber: string;
-    codeHash: string;
-    expiresAt: string;
-  }): Promise<void> {
-    const { error } = await this.supabase.from('auth_otp_codes').insert({
-      user_id: input.userId,
-      phone_number: input.phoneNumber,
-      code_hash: input.codeHash,
-      expires_at: input.expiresAt,
-    });
-    if (error) throw new Error(`Error guardando OTP: ${error.message}`);
-  }
-
-  async verifyAndConsumeOtp(
-    phoneNumber: string,
-    codeHash: string
-  ): Promise<{ ok: boolean; userId?: string; reason?: string }> {
-    const { data, error } = await this.supabase
-      .from('auth_otp_codes')
-      .select('*')
-      .eq('phone_number', phoneNumber)
-      .is('consumed_at', null)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw new Error(`Error verificando OTP: ${error.message}`);
-    if (!data) {
-      return { ok: false, reason: 'No hay un código activo. Solicita uno nuevo.' };
-    }
-
-    if (Number(data.attempts ?? 0) >= 5) {
-      return { ok: false, reason: 'Demasiados intentos fallidos. Solicita un código nuevo.' };
-    }
-
-    if (new Date(String(data.expires_at)).getTime() < Date.now()) {
-      return { ok: false, reason: 'El código expiró. Solicita uno nuevo.' };
-    }
-
-    if (String(data.code_hash) !== codeHash) {
-      await this.supabase
-        .from('auth_otp_codes')
-        .update({ attempts: Number(data.attempts ?? 0) + 1 })
-        .eq('id', data.id);
-      return { ok: false, reason: 'Código incorrecto. Verifica los 6 dígitos en tu WhatsApp.' };
-    }
-
-    await this.supabase
-      .from('auth_otp_codes')
-      .update({ consumed_at: new Date().toISOString() })
-      .eq('id', data.id);
-
-    return { ok: true, userId: String(data.user_id) };
-  }
 }
 
 export interface PortalRoutesOptions {
   webDir: string;
   store: PortalStore;
-  whatsappProvider: Pick<WhatsAppProvider, 'sendTextMessage'>;
   sessionSecret: string;
   isProduction: boolean;
   whatsappBotNumber: string;
+  supportWhatsappNumber: string;
   monthlyQuotaPlanBasico: number;
   monthlyQuotaPlanFamiliar: number;
   leadMaxMessages: number;
@@ -238,72 +168,36 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
     return reply.code(200).type('application/javascript; charset=utf-8').send(js);
   });
 
-  // 1. Solicitar OTP de 6 dígitos por WhatsApp
-  app.post('/api/portal/request-otp', async (req: FastifyRequest, reply: FastifyReply) => {
-    const parsed = requestOtpSchema.safeParse(extractJsonBody(req));
-    if (!parsed.success) {
-      return reply.code(400).send({ error: 'Ingresa un número de WhatsApp válido.' });
-    }
-
-    const normalizedPhone = normalizeWhatsAppPhone(parsed.data.phoneNumber);
-    if (!normalizedPhone) {
-      return reply.code(400).send({ error: 'Número de WhatsApp inválido (ej. 941523331).' });
-    }
-
-    const user = await options.store.findUserByPhone(normalizedPhone);
-    if (!user) {
-      return reply.code(404).send({
-        error: 'Este número aún no está registrado. Completa primero tu registro en la página principal.',
-      });
-    }
-
-    const code = generateOtpCode();
-    const codeHash = hashOtpCode(normalizedPhone, code, options.sessionSecret);
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-
-    await options.store.saveOtpCode({
-      userId: user.id,
-      phoneNumber: normalizedPhone,
-      codeHash,
-      expiresAt,
-    });
-
-    await options.whatsappProvider.sendTextMessage(
-      normalizedPhone,
-      `Tu código de acceso a tu perfil *BioVolt* es: *${code}*\n\nVálido por 10 minutos. No lo compartas con nadie.`
+  app.get('/api/portal/support-info', async () => {
+    const digits = options.supportWhatsappNumber.replace(/\D/g, '');
+    const msg = encodeURIComponent(
+      'Hola, olvidé mi contraseña de acceso al perfil web de BioVolt. ¿Me ayudas a restablecerla?'
     );
-
-    return reply.code(200).send({
-      ok: true,
-      normalizedPhone,
-      message: 'Te enviamos un código de 6 dígitos a tu WhatsApp.',
-    });
+    return {
+      supportWhatsappNumber: digits,
+      supportWhatsappUrl: `https://wa.me/${digits}?text=${msg}`,
+    };
   });
 
-  // 2. Verificar OTP y abrir sesión HttpOnly
-  app.post('/api/portal/verify-otp', async (req: FastifyRequest, reply: FastifyReply) => {
-    const parsed = verifyOtpSchema.safeParse(extractJsonBody(req));
+  // 1. Login con correo electrónico y contraseña
+  app.post('/api/portal/login', async (req: FastifyRequest, reply: FastifyReply) => {
+    const parsed = portalLoginSchema.safeParse(extractJsonBody(req));
     if (!parsed.success) {
-      return reply.code(400).send({ error: 'Ingresa tu número y el código de 6 dígitos.' });
+      return reply.code(400).send({ error: 'Ingresa tu correo electrónico y contraseña.' });
     }
 
-    const normalizedPhone = normalizeWhatsAppPhone(parsed.data.phoneNumber);
-    if (!normalizedPhone) {
-      return reply.code(400).send({ error: 'Número inválido.' });
-    }
-
-    const codeHash = hashOtpCode(normalizedPhone, parsed.data.code, options.sessionSecret);
-    const result = await options.store.verifyAndConsumeOtp(normalizedPhone, codeHash);
-
-    if (!result.ok || !result.userId) {
-      return reply.code(401).send({ error: result.reason ?? 'Código inválido.' });
+    const user = await options.store.findUserByEmail(parsed.data.email);
+    if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
+      return reply.code(401).send({
+        error: 'Correo o contraseña incorrectos. Si olvidaste tu clave, escríbenos a soporte.',
+      });
     }
 
     const maxAgeSeconds = 7 * 24 * 60 * 60;
     const token = signSessionToken(
       {
         role: 'user',
-        sub: result.userId,
+        sub: user.id,
         exp: Date.now() + maxAgeSeconds * 1000,
       },
       options.sessionSecret
@@ -318,7 +212,7 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
     return reply.code(200).send({ ok: true });
   });
 
-  // 3. Dashboard del usuario autenticado
+  // 2. Dashboard del usuario autenticado
   app.get('/api/portal/me', async (req: FastifyRequest, reply: FastifyReply) => {
     const cookieVal = getCookieFromRequest(req, USER_SESSION_COOKIE);
     const session = verifySessionToken(cookieVal, options.sessionSecret, 'user');
@@ -374,6 +268,7 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
     return reply.code(200).send({
       user: {
         fullName: user.full_name ?? 'Usuario BioVolt',
+        email: user.email ?? null,
         phoneNumber: user.phone_number,
         status: user.status,
         trafficLight: guardrails.forcedTrafficLight ?? user.traffic_light,

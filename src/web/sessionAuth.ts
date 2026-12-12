@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 export const USER_SESSION_COOKIE = 'bv_user_session';
@@ -119,6 +119,33 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
   const bufB = Buffer.from(b, 'utf-8');
   if (bufA.length !== bufB.length) return false;
   return timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Hash seguro de contraseña con scrypt + salt aleatorio de 16 bytes.
+ */
+export function hashPassword(plainPassword: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const derived = scryptSync(plainPassword, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+export function verifyPassword(
+  plainPassword: string,
+  storedHash: string | null | undefined
+): boolean {
+  if (!storedHash || !storedHash.startsWith('scrypt$')) {
+    return false;
+  }
+  const parts = storedHash.split('$');
+  if (parts.length !== 3) return false;
+  const [, salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+
+  const derivedBuf = scryptSync(plainPassword, salt, 64);
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  if (derivedBuf.length !== expectedBuf.length) return false;
+  return timingSafeEqual(derivedBuf, expectedBuf);
 }
 
 export function extractJsonBody(req: FastifyRequest): unknown {

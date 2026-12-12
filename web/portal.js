@@ -3,24 +3,25 @@
   const dashboardView = document.getElementById('dashboardView');
   const logoutBtn = document.getElementById('logoutBtn');
 
-  const otpRequestForm = document.getElementById('otpRequestForm');
-  const otpVerifyForm = document.getElementById('otpVerifyForm');
-  const requestOtpBtn = document.getElementById('requestOtpBtn');
-  const verifyOtpBtn = document.getElementById('verifyOtpBtn');
+  const portalLoginForm = document.getElementById('portalLoginForm');
+  const loginBtn = document.getElementById('loginBtn');
   const authMsg = document.getElementById('authMsg');
+  const forgotSupportLink = document.getElementById('forgotSupportLink');
 
-  let activePhone = '';
+  // Cargar número de soporte dinámico desde el servidor
+  fetch('/api/portal/support-info')
+    .then((res) => (res.ok ? res.json() : null))
+    .then((info) => {
+      if (info && info.supportWhatsappUrl && forgotSupportLink) {
+        forgotSupportLink.href = info.supportWhatsappUrl;
+      }
+    })
+    .catch(() => {
+      // Mantener enlace por defecto en el HTML
+    });
 
-  function showAuthMsg(text, isError) {
+  function showAuthError(text) {
     authMsg.textContent = text;
-    authMsg.className = `alert ${isError ? 'alert-error' : ''}`;
-    if (!isError) {
-      authMsg.style.background = 'var(--green-bg)';
-      authMsg.style.color = 'var(--green-ink)';
-    } else {
-      authMsg.style.background = '';
-      authMsg.style.color = '';
-    }
     authMsg.hidden = false;
   }
 
@@ -97,6 +98,7 @@
       : 'Sin chats registrados aún';
 
     const profileBits = [
+      data.user.email ? data.user.email : null,
       data.profile.age ? `${data.profile.age} años` : null,
       data.profile.regionPeru ? `Región ${data.profile.regionPeru}` : null,
       `WhatsApp +${data.user.phoneNumber}`,
@@ -161,59 +163,32 @@
     }
   }
 
-  otpRequestForm.addEventListener('submit', async (e) => {
+  portalLoginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     authMsg.hidden = true;
-    activePhone = document.getElementById('loginPhone').value.trim();
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
 
-    requestOtpBtn.disabled = true;
-    requestOtpBtn.textContent = 'Enviando código…';
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Verificando…';
     try {
-      const res = await fetch('/api/portal/request-otp', {
+      const res = await fetch('/api/portal/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber: activePhone }),
+        body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
       if (!res.ok) {
-        showAuthMsg(data.error || 'No se pudo enviar el código.', true);
+        showAuthError(data.error || 'Correo o contraseña incorrectos.');
       } else {
-        showAuthMsg(data.message, false);
-        otpVerifyForm.hidden = false;
-        document.getElementById('otpCode').focus();
-      }
-    } catch {
-      showAuthMsg('Error de conexión. Intenta nuevamente.', true);
-    } finally {
-      requestOtpBtn.disabled = false;
-      requestOtpBtn.textContent = 'Reenviar código por WhatsApp';
-    }
-  });
-
-  otpVerifyForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    authMsg.hidden = true;
-    const code = document.getElementById('otpCode').value.trim();
-
-    verifyOtpBtn.disabled = true;
-    verifyOtpBtn.textContent = 'Verificando…';
-    try {
-      const res = await fetch('/api/portal/verify-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber: activePhone, code }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showAuthMsg(data.error || 'Código inválido.', true);
-      } else {
+        document.getElementById('loginPassword').value = '';
         await loadMe();
       }
     } catch {
-      showAuthMsg('Error de conexión.', true);
+      showAuthError('Error de conexión. Intenta nuevamente.');
     } finally {
-      verifyOtpBtn.disabled = false;
-      verifyOtpBtn.textContent = 'Entrar a mi perfil';
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'Entrar a mi perfil';
     }
   });
 

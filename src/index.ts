@@ -130,10 +130,10 @@ async function bootstrap(): Promise<void> {
   registerPortalRoutes(app, {
     webDir,
     store: new SupabasePortalStore(supabase),
-    whatsappProvider: provider,
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',
     whatsappBotNumber: env.WHATSAPP_BOT_NUMBER,
+    supportWhatsappNumber: env.SUPPORT_WHATSAPP_NUMBER,
     monthlyQuotaPlanBasico: env.MONTHLY_QUOTA_PLAN_BASICO,
     monthlyQuotaPlanFamiliar: env.MONTHLY_QUOTA_PLAN_FAMILIAR,
     leadMaxMessages: env.LEAD_MAX_MESSAGES,

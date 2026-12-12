@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { PeruRegion, TrafficLight, UserStatus } from '../db/types.js';
 import type { WhatsAppProvider } from '../whatsapp/types.js';
+import { hashPassword } from './sessionAuth.js';
 
 const ALLOWED_WEB_CONDITIONS = [
   'gastritis',
@@ -44,6 +45,8 @@ const YELLOW_CONDITIONS = new Set<string>([
 export const webRegistrationSchema = z.object({
   fullName: z.string().trim().min(2, 'Ingresa tu nombre completo').max(80),
   phoneNumber: z.string().trim().min(7, 'Ingresa un número de WhatsApp válido').max(25),
+  email: z.string().trim().email('Ingresa un correo electrónico válido').max(120),
+  password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres').max(72),
   age: z.coerce.number().int().min(1).max(120),
   sex: z.enum(['M', 'F', 'OTRO']),
   regionPeru: z.enum(['Costa', 'Sierra', 'Selva']),
@@ -126,23 +129,8 @@ export interface WebRegistrationPersistence {
   registerLeadOrBlocked(input: {
     phoneNumber: string;
     fullName: string;
-    age: number;
-    sex: 'M' | 'F' | 'OTRO';
-    regionPeru: PeruRegion;
-    primaryGoal: string;
-    conditions: string[];
-    medications: string[];
-    trafficLight: TrafficLight;
-    status: UserStatus;
-  }): Promise<{ alreadyActiveSubscriber: boolean; effectiveStatus: UserStatus; effectiveTrafficLight: TrafficLight }>;
-}
-
-export class SupabaseWebRegistrationPersistence implements WebRegistrationPersistence {
-  constructor(private readonly supabase: AppSupabaseClient) {}
-
-  async registerLeadOrBlocked(input: {
-    phoneNumber: string;
-    fullName: string;
+    email: string;
+    passwordHash: string;
     age: number;
     sex: 'M' | 'F' | 'OTRO';
     regionPeru: PeruRegion;
@@ -153,17 +141,64 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
     status: UserStatus;
   }): Promise<{
     alreadyActiveSubscriber: boolean;
+    emailAlreadyInUse?: boolean;
+    effectiveStatus: UserStatus;
+    effectiveTrafficLight: TrafficLight;
+  }>;
+}
+
+export class SupabaseWebRegistrationPersistence implements WebRegistrationPersistence {
+  constructor(private readonly supabase: AppSupabaseClient) {}
+
+  async registerLeadOrBlocked(input: {
+    phoneNumber: string;
+    fullName: string;
+    email: string;
+    passwordHash: string;
+    age: number;
+    sex: 'M' | 'F' | 'OTRO';
+    regionPeru: PeruRegion;
+    primaryGoal: string;
+    conditions: string[];
+    medications: string[];
+    trafficLight: TrafficLight;
+    status: UserStatus;
+  }): Promise<{
+    alreadyActiveSubscriber: boolean;
+    emailAlreadyInUse?: boolean;
     effectiveStatus: UserStatus;
     effectiveTrafficLight: TrafficLight;
   }> {
-    const { data: existing, error: findError } = await this.supabase
-      .from('users')
-      .select('id, status, traffic_light')
-      .eq('phone_number', input.phoneNumber)
-      .maybeSingle();
+    const normalizedEmail = input.email.trim().toLowerCase();
+
+    const [{ data: existing, error: findError }, { data: emailOwner, error: emailError }] =
+      await Promise.all([
+        this.supabase
+          .from('users')
+          .select('id, status, traffic_light')
+          .eq('phone_number', input.phoneNumber)
+          .maybeSingle(),
+        this.supabase
+          .from('users')
+          .select('id, phone_number')
+          .ilike('email', normalizedEmail)
+          .maybeSingle(),
+      ]);
 
     if (findError) {
       throw new Error(`Error consultando usuario existente: ${findError.message}`);
+    }
+    if (emailError) {
+      throw new Error(`Error consultando correo existente: ${emailError.message}`);
+    }
+
+    if (emailOwner && (!existing || String(emailOwner.id) !== String(existing.id))) {
+      return {
+        alreadyActiveSubscriber: false,
+        emailAlreadyInUse: true,
+        effectiveStatus: input.status,
+        effectiveTrafficLight: input.trafficLight,
+      };
     }
 
     // No degradar usuarios ya suscritos activos si vuelven a llenar el formulario web
@@ -184,6 +219,8 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
         .from('users')
         .update({
           full_name: input.fullName,
+          email: normalizedEmail,
+          password_hash: input.passwordHash,
           status: input.status,
           traffic_light: input.trafficLight,
         })
@@ -201,6 +238,8 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
         .insert({
           phone_number: input.phoneNumber,
           full_name: input.fullName,
+          email: normalizedEmail,
+          password_hash: input.passwordHash,
           status: input.status,
           traffic_light: input.trafficLight,
         })
@@ -322,11 +361,14 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
     }
 
     const evaluation = evaluateWebTrafficLight(data.conditions, data.age);
+    const passwordHash = hashPassword(data.password);
 
     try {
       const saved = await options.persistence.registerLeadOrBlocked({
         phoneNumber: normalizedPhone,
         fullName: data.fullName,
+        email: data.email.trim().toLowerCase(),
+        passwordHash,
         age: data.age,
         sex: data.sex,
         regionPeru: data.regionPeru,
@@ -336,6 +378,13 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
         trafficLight: evaluation.trafficLight,
         status: evaluation.status,
       });
+
+      if (saved.emailAlreadyInUse) {
+        return reply.code(409).send({
+          error:
+            'Ese correo electrónico ya está registrado con otro número. Inicia sesión en /app o usa otro correo.',
+        });
+      }
 
       const botDigits = options.whatsappBotNumber.replace(/\D/g, '');
       const prefilledText = encodeURIComponent(
