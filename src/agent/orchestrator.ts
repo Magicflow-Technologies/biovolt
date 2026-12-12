@@ -410,8 +410,20 @@ export class AgentOrchestrator {
     // 9. Invocar DeepSeek API (temperatura 0.5)
     const llmReply = await this.deps.llmClient.generateReply(built.messages, 0.5);
 
+    // 9B. Detectar cierre automático de onboarding ([[ONBOARDING_COMPLETE]]) y limpiar marcador
+    const ONBOARDING_COMPLETE_MARKER = /\[\[ONBOARDING_COMPLETE\]\]/g;
+    const onboardingCompletedNow = ONBOARDING_COMPLETE_MARKER.test(llmReply.content);
+    let finalReply = llmReply.content.replace(ONBOARDING_COMPLETE_MARKER, '').trim();
+
+    if (
+      onboardingCompletedNow &&
+      (user.status === 'ONBOARDING' || (user.status === 'ACTIVO_FASE_1' && !user.baseline_locked)) &&
+      guardrails.forcedStatus !== 'BLOQUEADO_ROJO'
+    ) {
+      user = await this.deps.userRepo.completeOnboarding(user.id);
+    }
+
     // 10. Post-validación de candados clínicos + 100 % Marca Blanca
-    let finalReply = llmReply.content;
     const postGuardrailCheck = validateResponseAgainstGuardrails(finalReply, guardrails);
     if (!postGuardrailCheck.safe && postGuardrailCheck.safeFallbackResponse) {
       finalReply = postGuardrailCheck.safeFallbackResponse;

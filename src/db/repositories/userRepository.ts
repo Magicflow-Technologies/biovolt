@@ -14,6 +14,7 @@ export interface UserRepository {
     userId: string,
     updates: { traffic_light?: TrafficLight; status?: UserStatus }
   ): Promise<UserRecord>;
+  completeOnboarding(userId: string): Promise<UserRecord>;
   incrementLeadMessageCount(userId: string): Promise<number>;
   consumeMonthlyQuota(userId: string, monthlyLimit: number): Promise<QuotaCheckResult>;
 }
@@ -82,6 +83,24 @@ export class SupabaseUserRepository implements UserRepository {
 
     if (error) {
       throw new Error(`Error actualizando estado/semáforo del usuario: ${error.message}`);
+    }
+    return data as UserRecord;
+  }
+
+  async completeOnboarding(userId: string): Promise<UserRecord> {
+    const { data, error } = await this.supabase
+      .from('users')
+      .update({
+        status: 'ACTIVO_FASE_1',
+        baseline_locked: true,
+        phase_started_at: new Date().toISOString(),
+      })
+      .eq('id', userId)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(`Error completando onboarding del usuario: ${error.message}`);
     }
     return data as UserRecord;
   }

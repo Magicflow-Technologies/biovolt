@@ -72,6 +72,10 @@ function createMockStack(initialUser: Partial<UserRecord> = {}) {
       user = { ...user, ...updates };
       return user;
     },
+    async completeOnboarding() {
+      user = { ...user, status: 'ACTIVO_FASE_1', baseline_locked: true };
+      return user;
+    },
     async incrementLeadMessageCount() {
       user = { ...user, lead_message_count: user.lead_message_count + 1 };
       return user.lead_message_count;
@@ -438,5 +442,55 @@ describe('Integración End-to-End del AgentOrchestrator', () => {
     expect(res.quotaExceeded).toBe(true);
     expect(res.replyText).toContain('pausado');
     expect(res.replyText).toContain('https://biovolt.dashbportal.com/registro');
+  });
+
+  it('cierre automático de ONBOARDING → ACTIVO_FASE_1 al detectar [[ONBOARDING_COMPLETE]] sin mostrar el marcador', async () => {
+    const loader = new SkillLoader(path.resolve(process.cwd(), 'agent'));
+    await loader.loadAll();
+
+    const stack = createMockStack({ status: 'ONBOARDING', baseline_locked: false });
+
+    const mockLlm: ConversationalLlmClient = {
+      async classifyJson() {
+        return '{}';
+      },
+      async generateReply() {
+        return {
+          content:
+            'Tu Ficha Biológica ya quedó lista ✅ ¿Quieres que armemos tus comidas para los próximos 2 días, empezando por el desayuno? [[ONBOARDING_COMPLETE]]',
+          usage: { promptTokens: 1500, cachedPromptTokens: 1200, completionTokens: 45, latencyMs: 90 },
+        };
+      },
+    };
+
+    const orchestrator = new AgentOrchestrator({
+      skillLoader: loader,
+      llmClient: mockLlm,
+      userRepo: stack.userRepo,
+      profileRepo: stack.profileRepo,
+      labFlagRepo: stack.labFlagRepo,
+      conversationRepo: stack.conversationRepo,
+      ephemeralLabProcessor: new EphemeralLabProcessor(
+        { async extractTextFromBuffer() { return ''; } },
+        mockLlm
+      ),
+      config: {
+        monthlyQuotaPlanBasico: 300,
+        monthlyQuotaPlanFamiliar: 300,
+        leadMaxMessages: 5,
+        conversationHistoryLimit: 12,
+      },
+    });
+
+    const res = await orchestrator.handleTurn({
+      phoneNumber: '51900000001',
+      messageText: 'Duermo 4 de 5 y no tengo cómo medirme la cintura ahora',
+      waMessageId: 'wa-onb-done-1',
+    });
+
+    expect(stack.getUser().status).toBe('ACTIVO_FASE_1');
+    expect(stack.getUser().baseline_locked).toBe(true);
+    expect(res.replyText).not.toContain('[[ONBOARDING_COMPLETE]]');
+    expect(res.replyText).toContain('desayuno');
   });
 });

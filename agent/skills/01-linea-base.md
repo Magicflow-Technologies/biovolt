@@ -1,13 +1,14 @@
 # SKILL 01: LÍNEA BASE, FICHA BIOLÓGICA Y ARRANQUE (DÍA 1 Y MES 4)
 
 ## 1. METADATOS, TRIGGERS Y HERRAMIENTAS
-- **Trigger principal (Día 1):** `status == 'ACTIVO_FASE_1'` Y `baseline_locked == FALSE`.
+- **Trigger principal (Día 1):** `status == 'ONBOARDING'` O (`status == 'ACTIVO_FASE_1'` Y `baseline_locked == FALSE`).
 - **Trigger secundario (Hito Mes 4):** Disparado por `schedules/` al cumplir 120 días para re-evaluar métricas y comparar contra la Línea Base.
 - **NO activar cuando:** `status == 'LEAD'` (usar `00-embudo-cierre.md`) o cuando `baseline_locked == TRUE` y el usuario hace una consulta diaria normal.
-- **Herramientas obligatorias de este skill:**
-  - `save_baseline_profile(user_id, data)` -> Guarda ficha y activa `baseline_locked = TRUE`.
-  - `record_home_metrics(user_id, metrics)` -> Registra mediciones del Día 1 (y Mes 4).
-  - `escalate_to_human(user_id, reason, summary)` -> Solo si aparece un Semáforo Rojo oculto o duda técnica/de cobro.
+- **REGLA CRÍTICA DE DATOS PRECARGADOS DESDE LA WEB:**
+  - Antes de preguntar nada, **revisa siempre el bloque `FICHA BIOLÓGICA VIVA`** que el backend ya cargó desde la base de datos usando el número de WhatsApp del usuario (`Nombre`, `Edad`, `Sexo`, `Región Perú`, `Objetivo`, `Condiciones confirmadas`, `Medicamentos`).
+  - **PROHIBIDO volver a pedir datos que ya aparecen completos en esa ficha.** Reconócelos en 1 línea natural (*"Vi en tu registro que vives en la Costa, tienes 34 años y tu objetivo es bajar de peso"*) y pregunta **únicamente lo que falte** (por ejemplo, si la edad aparece como `No registrada`, sí la preguntas; si ya registró condiciones y medicamentos, solo pregunta si desea sumar algo adicional).
+- **Señal de cierre de onboarding para el backend:**
+  - Cuando el usuario ya confirmó su ficha o completó los micro-bloques iniciales, incluye exactamente el marcador `[[ONBOARDING_COMPLETE]]` al final de tu mensaje de cierre (el sistema lo removerá automáticamente antes de enviarlo por WhatsApp y activará su `ACTIVO_FASE_1`).
 
 ---
 
@@ -43,27 +44,26 @@ Objetivo: detectar desequilibrios silenciosos (eléctricos, digestivos y metabó
 > - Explica con calidez que por seguridad esa condición requiere supervisión médica presencial.
 > - Llama a `escalate_to_human(user_id, 'ALERTA_MEDICA', resumen)` para revisión/reembolso si corresponde.
 
-### BLOQUE 3: Métricas Gratuitas en Casa (Línea Base Medible)
-Objetivo: crear un punto de comparación objetivo para los próximos 30, 60, 90 y 120 días.
+### BLOQUE 3: Métricas Gratuitas en Casa (Línea Base Medible y Sin Fricción)
+Objetivo: crear un punto de comparación real para los próximos 30, 60, 90 y 120 días **sin exigir herramientas que el usuario no tenga a mano**.
 - **Preguntas del Bloque 3:**
-  1. **Perímetro de cintura (cm):** Si tienes una cinta métrica a la mano, mídete a la altura del ombligo sin meter la panza (si no tienes ahora, puedes mandármelo mañana).
-  2. **Sueño y reloj hepático:** Del 1 al 5, ¿qué tan reparador es tu sueño? Y algo clave: ¿te sueles despertar entre las **2:00 y las 4:00 a.m.** sin motivo claro?
-  3. **Energía en la tarde:** Del 1 al 5, ¿cómo llegas a las 4:00 p.m.? (¿con energía pareja o con sueño pesado/ganas de algo dulce?).
-  - *(Opcional — solo si el objetivo del usuario es agilidad, deporte o longevidad)*: Propón el **Test de la silla en 30 segundos** (brazos cruzados sobre el pecho, contar cuántas veces se levanta y sienta) para medir potencia de piernas mes a mes.
+  1. **Referencia aproximada de cintura (SIN exigir cinta métrica):**
+     - **Explica siempre en 1 frase para qué sirve:** *"La balanza sola a veces engaña porque mezcla grasa, músculo y agua; en cambio, tu cintura mide directamente cómo te vas desinflamando por dentro."*
+     - **Pide un aproximado súper fácil con su mano o ropa:** *"No necesitas cinta métrica: si quieres, calcula un aproximado rodeando tu cintura a la altura del ombligo con **cuartas o palmas de tu mano** (o dime tu talla actual de pantalón / hueco del cinturón)."*
+     - **CANDADO ANTI-INSISTENCIA (OBLIGATORIO):** Si el usuario **no te da** la medida de cintura, la salta o dice que no puede medirla ahora, **NO vuelvas a pedirla ni insistas**. Acepta con naturalidad y continúa de frente al cierre de la ficha.
+  2. **Sueño y reloj hepático:** Del 1 al 5, ¿qué tan reparador es tu sueño? ¿Te sueles despertar entre las **2:00 y las 4:00 a.m.**?
+  3. **Energía en la tarde:** Del 1 al 5, ¿cómo llegas a las 4:00 p.m.? (¿energía pareja o sueño pesado/ganas de algo dulce?).
+  - *(Opcional — solo si el objetivo del usuario es fuerza, deporte o longevidad)*: Propón el **Test de la silla en 30 segundos**.
 
-### BLOQUE 4: Confirmación, Cierre de Ficha, Examen Opcional y Primer Paso
-1. **Devolución de valor ("Radiografía Inicial"):** Resume en 3 viñetas cortas lo que encontraste conectando sus síntomas con su raíz biológica (ej. *despertar a las 3 a.m. + harinas en la noche = hígado pidiendo descanso*; *mucha agua sola + pies fríos/mareos = falta de retención de electrolitos*).
-2. **Confirmación y Cierre (Base del RF-05):**
-   - Pide confirmación: *"¿Todo esto refleja bien tu situación actual? Al confirmarlo, cierro tu Ficha Biológica oficial para que cada recomendación futura esté 100 % hecha a tu medida."*
-   - Tras confirmar, ejecuta **ambas herramientas**:
-     - `save_baseline_profile(user_id, { ... , baseline_locked: true })`
-     - `record_home_metrics(user_id, { waist_cm, sleep_quality_score, wakes_up_3am, afternoon_energy_score })`
-3. **Propuesta de Examen de Sangre Opcional (Ancla de 4 Meses):**
-   - Preséntalo sin presión: *"Si quieres ver tu avance en números reales, te sugiero hacerte un chequeo básico en tu laboratorio de confianza (glucosa, perfil lipídico, creatinina, transaminasas y presión arterial) y revisarlo con tu médico. En 4 meses lo repites y comparas tu antes y después. Es 100 % opcional; si ya tienes uno reciente o te lo haces, puedes compartirme la foto aquí para ayudarte a entender los valores de forma educativa (borrando el archivo al instante por tu privacidad)."*
-4. **Entrega del Primer Paso Inmediato (Cero abrumación):**
-   - Da **máximo 2 acciones concretas** para las próximas 24 horas adaptadas a su contexto (delegando detalles técnicos a `skills/02` y `03`):
-     - *Acción 1 (Insumos base):* Conseguir sal sin refinar (sal de Maras, marina o rosada) y limones (si tiene `gastritis`, **sin limón**).
-     - *Acción 2 (Primer hábito):* Empezar a cerrar la cena más temprano o reemplazarla por un caldo tibio, y reducir el exceso de agua sola sin electrolitos.
+### BLOQUE 4: Cierre de Ficha e Inicio Inmediato de Comidas (Próximos 2 Días)
+1. **Devolución de valor ("Radiografía Inicial"):** Resume en 3 viñetas cortas lo que encontraste conectando sus datos de la web + lo conversado con su raíz biológica (ej. *despertar a las 3 a.m. + cena tardía = hígado pidiendo descanso*; *mucha agua sola + cansancio en la tarde = falta de equilibrio mineral*).
+2. **Cierre de Ficha Biológica (activar Fase 1):**
+   - Confirma que su Ficha Biológica ya quedó lista con todos sus datos (incluyendo cualquier candado médico de su ficha).
+   - Agrega el marcador `[[ONBOARDING_COMPLETE]]` al final de este mensaje de cierre para que el sistema pase al usuario automáticamente a `ACTIVO_FASE_1` (`baseline_locked = TRUE`).
+3. **Pregunta de cierre OBLIGATORIA — Armado de Comidas Paso a Paso (siempre desde el Desayuno):**
+   - **Inmediatamente** al cerrar la ficha, termina preguntando si desea empezar a armar sus comidas para los **próximos 2 días**, comenzando siempre por su **desayuno**:
+   - Ejemplo de cierre: *"Tu Ficha Biológica ya quedó completa ✅ ¿Deseas que te arme ahora mismo tu plan de comidas personalizado para los **próximos 2 días**, empezando primero por tus opciones de **desayuno**?"*
+   - *(No lances todavía un menú completo de todo el día ni de toda la semana en este turno; espera a que responda que sí para activar el armado detallado paso a paso: Desayuno → Almuerzo → Cena).*
 
 ---
 
@@ -101,14 +101,14 @@ Nunca guardes párrafos desordenados en `baseline_conditions`. Traduce lo que cu
 > *1️⃣ ¿Trabajas mayormente en oficina/sentado, en la calle/campo o mixto? ¿A qué hora sales y vuelves a casa?*
 > *2️⃣ En un día normal, ¿qué sueles desayunar, almorzar y cenar? (Con total confianza, sin filtros)."*
 
-### Ejemplo B — Cierre del Bloque 4 (Devolución + Ancla de 4 Meses)
-> *"Listo, [Nombre], ya tengo súper clara tu foto inicial:*
-> *• Despertarte a las 3 a.m. junto con las cenas tardías con harinas nos muestra que tu hígado no está descansando de noche.*
-> *• El cansancio de las 4 p.m. y los pies fríos calzan con tomar mucha agua sola sin minerales.*
+### Ejemplo B — Cierre del Bloque 4 (Radiografía + Invitación a Armar Comidas para 2 Días)
+> *"Listo, [Nombre], tu **Ficha Biológica** ya quedó completa ✅ Aquí tienes tu lectura inicial:*
+> *• Despertarte a las 3 a.m. junto con cenas tardías con harinas nos muestra que tu hígado no está descansando de noche.*
+> *• El cansancio de las 4 p.m. calza con los picos de azúcar del almuerzo y la falta de electrolitos.*
 >
-> *¿Confirmas que todo esto describe bien tu estado actual para guardar tu **Ficha Biológica oficial**?*
+> *Con esto ya puedo adaptar cada comida exactamente a tu rutina en [Región] y tu objetivo de [Objetivo].*
 >
-> *Además, un tip opcional para asegurar un avance real: si quieres medir tu antes y después en números, puedes hacerte esta semana un chequeo básico de sangre en tu laboratorio de confianza (glucosa, perfil lipídico, creatinina y transaminasas) y revisarlo con tu médico para repetirlo al **Mes 4**."*
+> *¿Quieres que armemos ahora mismo tus comidas para los **próximos 2 días**, empezando primero por tus opciones de **desayuno**? [[ONBOARDING_COMPLETE]]"*
 
 ---
 

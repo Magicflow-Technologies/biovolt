@@ -172,6 +172,9 @@
                 <button class="btn btn-ghost btn-xs" data-action="SET_PASSWORD" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
                   🔑 Clave
                 </button>
+                <button class="btn btn-ghost btn-xs" data-action="SET_PHASE_1" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
+                  Fase 1
+                </button>
                 <button class="btn btn-ghost btn-xs" data-action="SET_PHASE_2" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
                   Fase 2
                 </button>
@@ -258,6 +261,8 @@
         return;
       }
       body = { action: 'SET_PASSWORD', newPassword };
+    } else if (action === 'SET_PHASE_1') {
+      body = { action: 'SET_PHASE', status: 'ACTIVO_FASE_1' };
     } else if (action === 'SET_PHASE_2') {
       body = { action: 'SET_PHASE', status: 'ACTIVO_FASE_2' };
     } else if (action === 'SET_PHASE_3') {

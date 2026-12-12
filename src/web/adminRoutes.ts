@@ -512,6 +512,7 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
     } else if (payload.action === 'SET_PHASE') {
       updates = {
         status: payload.status as UserStatus,
+        baseline_locked: payload.status !== 'ONBOARDING',
         phase_started_at: now.toISOString(),
       };
     } else if (payload.action === 'PAUSE') {

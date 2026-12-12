@@ -57,7 +57,7 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
     `Próxima evaluación (next_evaluation_at): ${input.user.next_evaluation_at ?? 'Pendiente'}`,
     `Plan: ${input.user.plan_type} (suscripción: ${input.user.subscription_status})`,
     '',
-    '### FICHA BIOLÓGICA VIVA',
+    '### FICHA BIOLÓGICA VIVA (DATOS YA CARGADOS DE BD POR TELÉFONO — NO VOLVER A PREGUNTAR LO QUE YA FIGURA COMPLETO)',
     `- Edad: ${input.profile.age ?? 'No registrada'}`,
     `- Sexo: ${input.profile.sex ?? 'No registrado'}`,
     `- Región Perú: ${input.profile.region_peru ?? 'No registrada'}`,
