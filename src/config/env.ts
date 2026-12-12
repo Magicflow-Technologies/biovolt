@@ -51,6 +51,10 @@ const envSchema = z.object({
   PLAN_FAMILIAR_PRICE_LABEL: z
     .string()
     .default('Plan Familiar (hasta 3 números independientes)'),
+
+  // Portal de usuario (/app) y Panel de Administración (/admin)
+  ADMIN_PASSWORD: z.string().min(6).default('biovolt-admin-change-me'),
+  SESSION_SECRET: z.string().min(16).default('biovolt-session-secret-change-in-prod-2026'),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

@@ -18,6 +18,8 @@ import { MetaCloudWhatsAppProvider } from './whatsapp/providers/metaCloudProvide
 import type { WhatsAppProvider } from './whatsapp/types.js';
 import { WhisperMemoryVoiceTranscriber } from './whatsapp/voiceTranscriber.js';
 import { registerWhatsAppWebhookRoutes } from './whatsapp/webhookHandler.js';
+import { registerAdminRoutes, SupabaseAdminStore } from './web/adminRoutes.js';
+import { registerPortalRoutes, SupabasePortalStore } from './web/portalRoutes.js';
 import {
   registerWebRoutes,
   SupabaseWebRegistrationPersistence,
@@ -111,7 +113,7 @@ async function bootstrap(): Promise<void> {
     logger: app.log,
   });
 
-  // 7. Landing + Registro y Semáforo Web (en el mismo dominio / puerto)
+  // 7. Landing + Registro + Portal de Usuario (/app) + Panel Admin (/admin)
   const webDir = path.resolve(process.cwd(), env.WEB_DIR);
   registerWebRoutes(app, {
     webDir,
@@ -119,6 +121,30 @@ async function bootstrap(): Promise<void> {
     whatsappBotNumber: env.WHATSAPP_BOT_NUMBER,
     planBasicoPriceLabel: env.PLAN_BASICO_PRICE_LABEL,
     planFamiliarPriceLabel: env.PLAN_FAMILIAR_PRICE_LABEL,
+  });
+
+  registerPortalRoutes(app, {
+    webDir,
+    store: new SupabasePortalStore(supabase),
+    whatsappProvider: provider,
+    sessionSecret: env.SESSION_SECRET,
+    isProduction: env.NODE_ENV === 'production',
+    whatsappBotNumber: env.WHATSAPP_BOT_NUMBER,
+    monthlyQuotaPlanBasico: env.MONTHLY_QUOTA_PLAN_BASICO,
+    monthlyQuotaPlanFamiliar: env.MONTHLY_QUOTA_PLAN_FAMILIAR,
+    leadMaxMessages: env.LEAD_MAX_MESSAGES,
+  });
+
+  registerAdminRoutes(app, {
+    webDir,
+    store: new SupabaseAdminStore(supabase),
+    whatsappProvider: provider,
+    adminPassword: env.ADMIN_PASSWORD,
+    sessionSecret: env.SESSION_SECRET,
+    isProduction: env.NODE_ENV === 'production',
+    monthlyQuotaPlanBasico: env.MONTHLY_QUOTA_PLAN_BASICO,
+    monthlyQuotaPlanFamiliar: env.MONTHLY_QUOTA_PLAN_FAMILIAR,
+    leadMaxMessages: env.LEAD_MAX_MESSAGES,
   });
 
   const shutdown = async () => {

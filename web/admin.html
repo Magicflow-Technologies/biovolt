@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin — BioVolt Bioelectric Vitality</title>
+    <link rel="icon" type="image/jpeg" href="/assets/logo-biovolt.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .admin-shell {
+        padding: 32px 0 64px;
+        min-height: calc(100vh - 140px);
+      }
+      .auth-card {
+        max-width: 420px;
+        margin: 40px auto;
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 22px;
+        padding: 32px;
+        box-shadow: var(--shadow);
+      }
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 14px;
+        margin-bottom: 24px;
+      }
+      .kpi-card {
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 16px;
+        padding: 18px;
+      }
+      .kpi-card.alert-card {
+        background: #fff9ef;
+        border-color: #f3d59c;
+      }
+      .kpi-label {
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .kpi-value {
+        font-family: 'Fraunces', serif;
+        font-size: 1.6rem;
+        color: var(--navy);
+        margin: 6px 0 2px;
+      }
+      .kpi-sub {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 16px;
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 16px;
+        padding: 14px;
+      }
+      .toolbar input,
+      .toolbar select {
+        padding: 9px 12px;
+        border: 1.5px solid var(--border);
+        border-radius: 10px;
+        font-family: inherit;
+        font-size: 0.9rem;
+        background: #fbfefd;
+      }
+      .toolbar input {
+        flex: 1;
+        min-width: 200px;
+      }
+      .table-wrap {
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 18px;
+        overflow-x: auto;
+        box-shadow: var(--shadow);
+        margin-bottom: 26px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 920px;
+        font-size: 0.88rem;
+      }
+      th,
+      td {
+        padding: 13px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        background: var(--surface-alt);
+        color: var(--navy);
+        font-weight: 700;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .badge {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+      }
+      .badge-VERDE {
+        background: var(--green-bg);
+        color: var(--green-ink);
+      }
+      .badge-AMARILLO {
+        background: var(--amber-bg);
+        color: var(--amber-ink);
+      }
+      .badge-ROJO {
+        background: var(--red-bg);
+        color: var(--red-ink);
+      }
+      .badge-neutral {
+        background: var(--pastel-cyan);
+        color: var(--navy);
+      }
+      .mini-bar {
+        width: 120px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--surface-alt);
+        overflow: hidden;
+        margin-top: 5px;
+      }
+      .mini-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--primary), var(--primary-2));
+      }
+      .mini-fill.warn {
+        background: #e59326;
+      }
+      .mini-fill.danger {
+        background: #d63636;
+      }
+      .action-btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .btn-xs {
+        padding: 5px 9px;
+        font-size: 0.76rem;
+        border-radius: 8px;
+      }
+      .btn-danger {
+        background: var(--red-bg);
+        color: var(--red-ink);
+        border-color: #f5c2c2;
+      }
+      .btn-warn {
+        background: var(--amber-bg);
+        color: var(--amber-ink);
+        border-color: #f3d59c;
+      }
+      .bottom-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .panel-card {
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 18px;
+        padding: 20px;
+      }
+      .panel-card h3 {
+        margin: 0 0 12px;
+        font-family: 'Fraunces', serif;
+        font-size: 1.15rem;
+        color: var(--navy);
+      }
+      .list-item {
+        padding: 10px 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.88rem;
+      }
+      .list-item:last-child {
+        border-bottom: none;
+      }
+      @media (max-width: 1020px) {
+        .kpi-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .bottom-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="container nav-inner">
+        <a href="/admin" class="brand">
+          <img
+            src="/assets/logo-biovolt.jpg"
+            alt="Logo oficial BioVolt"
+            class="brand-logo"
+            width="44"
+            height="44"
+          />
+          <span class="brand-text">
+            <span class="brand-name">BIOVOLT ADMIN</span>
+            <span class="brand-tagline">Control Operativo y Cuotas</span>
+          </span>
+        </a>
+        <div class="nav-links">
+          <a href="/">Web</a>
+          <a href="/app">Portal Usuario</a>
+          <button id="adminLogoutBtn" type="button" class="btn btn-ghost btn-sm" hidden>
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-shell">
+      <div class="container">
+        <!-- LOGIN ADMIN -->
+        <section id="adminLoginView" class="auth-card" hidden>
+          <span class="pill">Acceso restringido</span>
+          <h2 style="font-size: 1.65rem">Panel de Administración</h2>
+          <p class="form-help">
+            Ingresa la clave `ADMIN_PASSWORD` configurada en el servidor para gestionar clientes,
+            altas, cuotas y alertas.
+          </p>
+          <form id="adminLoginForm">
+            <div class="field">
+              <label for="adminPassword">Contraseña de administrador</label>
+              <input id="adminPassword" type="password" required autocomplete="current-password" />
+            </div>
+            <div id="adminLoginErr" class="alert alert-error" hidden></div>
+            <button id="adminLoginBtn" type="submit" class="btn btn-primary btn-block btn-lg">
+              Ingresar al panel
+            </button>
+          </form>
+        </section>
+
+        <!-- PANEL ADMIN -->
+        <section id="adminDashView" hidden>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px">
+            <div>
+              <h1 style="font-size: 1.9rem; margin: 0">Centro de Control BioVolt</h1>
+              <p style="margin: 2px 0 0; color: var(--muted); font-size: 0.92rem">
+                Altas de suscripción, monitoreo de consumo mensual, bloqueos y caché de DeepSeek.
+              </p>
+            </div>
+            <button id="refreshBtn" type="button" class="btn btn-outline btn-sm">
+              ↻ Actualizar datos
+            </button>
+          </div>
+
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-label">Usuarios Totales</div>
+              <div id="kTotal" class="kpi-value">0</div>
+              <div id="kBreakdown" class="kpi-sub"></div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Activos Suscritos</div>
+              <div id="kActive" class="kpi-value">0</div>
+              <div id="kLeads" class="kpi-sub"></div>
+            </article>
+            <article class="kpi-card alert-card">
+              <div class="kpi-label">Cuota ≥ 80 % / Excedidos</div>
+              <div id="kOverQuota" class="kpi-value">0</div>
+              <div class="kpi-sub">Requieren seguimiento o reset</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">DeepSeek Cache Hit</div>
+              <div id="kCacheRate" class="kpi-value">0 %</div>
+              <div id="kTokens" class="kpi-sub"></div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Alertas Rojas (RED_FLAG)</div>
+              <div id="kRedFlags" class="kpi-value">0</div>
+              <div id="kLatency" class="kpi-sub"></div>
+            </article>
+          </div>
+
+          <div id="adminFeedback" class="alert" hidden></div>
+
+          <div class="toolbar">
+            <input id="searchInput" type="search" placeholder="Buscar por nombre, WhatsApp o región…" />
+            <select id="statusFilter">
+              <option value="">Todos los estados</option>
+              <option value="LEAD">Solo LEADS (pendientes de alta)</option>
+              <option value="ACTIVE_ALL">Solo Activos (Onboarding / Fases 1–3)</option>
+              <option value="PAUSADO">Pausados</option>
+              <option value="BLOQUEADO_ROJO">Bloqueados Rojo</option>
+            </select>
+            <select id="trafficFilter">
+              <option value="">Todos los semáforos</option>
+              <option value="VERDE">Verde</option>
+              <option value="AMARILLO">Amarillo</option>
+              <option value="ROJO">Rojo</option>
+            </select>
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; font-weight: 600; cursor: pointer">
+              <input id="overQuotaCheck" type="checkbox" />
+              Solo cuota ≥ 80 %
+            </label>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Usuario / WhatsApp</th>
+                  <th>Estado y Plan</th>
+                  <th>Semáforo y Ficha</th>
+                  <th>Consumo de Mensajes</th>
+                  <th>Acciones Rápidas</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="bottom-grid">
+            <article class="panel-card">
+              <h3>Escalamientos Humanos Abiertos</h3>
+              <div id="escalationsList"></div>
+            </article>
+            <article class="panel-card">
+              <h3>Biomarcadores Fuera de Catálogo (Cola 80/20 sin PII)</h3>
+              <div id="suggestedCatsList"></div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/admin.js" defer></script>
+  </body>
+</html>
