@@ -256,10 +256,24 @@ async function sendStaticFile(
   return reply.code(200).type(contentType).send(content);
 }
 
+async function sendBinaryFile(
+  reply: FastifyReply,
+  filePath: string,
+  contentType: string
+): Promise<FastifyReply> {
+  const buffer = await readFile(filePath);
+  return reply
+    .code(200)
+    .header('Cache-Control', 'public, max-age=86400')
+    .type(contentType)
+    .send(buffer);
+}
+
 export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOptions): void {
   const indexHtmlPath = path.join(options.webDir, 'index.html');
   const stylesCssPath = path.join(options.webDir, 'styles.css');
   const appJsPath = path.join(options.webDir, 'app.js');
+  const logoPath = path.join(options.webDir, 'assets', 'logo-biovolt.jpg');
 
   app.get('/', async (_req, reply) => sendStaticFile(reply, indexHtmlPath, 'text/html; charset=utf-8'));
   app.get('/registro', async (_req, reply) =>
@@ -270,6 +284,9 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
   );
   app.get('/app.js', async (_req, reply) =>
     sendStaticFile(reply, appJsPath, 'application/javascript; charset=utf-8')
+  );
+  app.get('/assets/logo-biovolt.jpg', async (_req, reply) =>
+    sendBinaryFile(reply, logoPath, 'image/jpeg')
   );
 
   app.get('/api/public-config', async () => ({

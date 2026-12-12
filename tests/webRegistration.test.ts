@@ -79,6 +79,10 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
     const regPageRes = await app.inject({ method: 'GET', url: '/registro' });
     expect(regPageRes.statusCode).toBe(200);
 
+    const logoRes = await app.inject({ method: 'GET', url: '/assets/logo-biovolt.jpg' });
+    expect(logoRes.statusCode).toBe(200);
+    expect(logoRes.headers['content-type']).toContain('image/jpeg');
+
     // 2. Registro válido en VERDE
     const greenRes = await app.inject({
       method: 'POST',
