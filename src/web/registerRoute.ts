@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { PeruRegion, TrafficLight, UserStatus } from '../db/types.js';
+import type { WhatsAppProvider } from '../whatsapp/types.js';
 
 const ALLOWED_WEB_CONDITIONS = [
   'gastritis',
@@ -245,6 +246,9 @@ export interface WebRoutesOptions {
   whatsappBotNumber: string;
   planBasicoPriceLabel: string;
   planFamiliarPriceLabel: string;
+  whatsappProvider?: Pick<WhatsAppProvider, 'sendTemplateMessage'>;
+  welcomeTemplateName?: string;
+  templateLanguageCode?: string;
 }
 
 async function sendStaticFile(
@@ -354,12 +358,35 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
         });
       }
 
+      // Si el semáforo es VERDE/AMARILLO y hay plantilla de bienvenida aprobada en Meta, enviarla por WhatsApp
+      let welcomeTemplateSent = false;
+      if (
+        evaluation.canProceedToWhatsApp &&
+        options.whatsappProvider &&
+        options.welcomeTemplateName?.trim()
+      ) {
+        try {
+          await options.whatsappProvider.sendTemplateMessage(normalizedPhone, {
+            templateName: options.welcomeTemplateName.trim(),
+            languageCode: options.templateLanguageCode || 'es',
+            bodyParams: [data.fullName, data.primaryGoal],
+          });
+          welcomeTemplateSent = true;
+        } catch (tplErr) {
+          req.log.error(
+            { err: tplErr, normalizedPhone },
+            'No se pudo enviar plantilla de bienvenida por WhatsApp tras el registro web'
+          );
+        }
+      }
+
       return reply.code(201).send({
         trafficLight: evaluation.trafficLight,
         status: evaluation.status,
         normalizedPhone,
         canProceedToWhatsApp: evaluation.canProceedToWhatsApp,
         whatsappUrl,
+        welcomeTemplateSent,
         message: evaluation.message,
       });
     } catch (err) {

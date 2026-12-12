@@ -69,6 +69,7 @@ export interface OrchestratorDependencies {
     conversationHistoryLimit: number;
     requireWebRegistration?: boolean;
     webRegistrationUrl?: string;
+    paymentLinkUrl?: string;
     planBasicoPriceLabel?: string;
     planFamiliarPriceLabel?: string;
   };
@@ -244,8 +245,18 @@ export class AgentOrchestrator {
     // 2. Control de cuotas (LEAD vs suscriptores activos)
     if (user.status === 'LEAD') {
       if (user.lead_message_count >= this.deps.config.leadMaxMessages) {
-        const leadCapMsg =
-          'Hemos completado los mensajes de orientación inicial. Para activar tu ficha biológica personalizada y acompañamiento diario (Plan Básico S/ 30 mensuales), completa tu suscripción en el enlace de registro y retomamos de inmediato.';
+        const paymentLink =
+          this.deps.config.paymentLinkUrl ??
+          this.deps.config.webRegistrationUrl ??
+          'https://biovolt.dashbportal.com/#planes';
+        const priceLabel =
+          this.deps.config.planBasicoPriceLabel ?? 'S/ 30 al mes (~$9 USD)';
+        const greetingName = user.full_name ? `, ${user.full_name}` : '';
+        const leadCapMsg = [
+          `Hola${greetingName} 👋 Completaste tus ${this.deps.config.leadMaxMessages} mensajes de diagnóstico inicial en *BioVolt*.`,
+          `Para abrir tu *Ficha Biológica Viva* y continuar con tu acompañamiento diario 24/7 (*Plan Básico: ${priceLabel}*), activa tu acceso aquí:\n${paymentLink}`,
+          'Apenas confirmes tu acceso, retomamos de inmediato con tu Día 1 personalizado.',
+        ].join('\n\n');
         return {
           replyText: leadCapMsg,
           loadedPrimarySkills: ['00-embudo-cierre'],

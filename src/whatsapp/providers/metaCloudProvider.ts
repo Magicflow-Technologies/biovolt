@@ -1,5 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { NormalizedWhatsAppMessage, WhatsAppProvider } from '../types.js';
+import type {
+  NormalizedWhatsAppMessage,
+  WhatsAppProvider,
+  WhatsAppTemplatePayload,
+} from '../types.js';
 
 export interface MetaCloudConfig {
   appSecret: string;
@@ -189,6 +193,53 @@ export class MetaCloudWhatsAppProvider implements WhatsAppProvider {
     if (!res.ok) {
       const errBody = await res.text();
       throw new Error(`Error enviando mensaje WhatsApp Meta (${res.status}): ${errBody}`);
+    }
+  }
+
+  async sendTemplateMessage(
+    toPhoneNumber: string,
+    template: WhatsAppTemplatePayload
+  ): Promise<void> {
+    if (!template.templateName.trim()) return;
+
+    const url = `https://graph.facebook.com/${this.config.apiVersion}/${this.config.phoneNumberId}/messages`;
+    const components =
+      template.bodyParams.length > 0
+        ? [
+            {
+              type: 'body',
+              parameters: template.bodyParams.map((value) => ({
+                type: 'text',
+                text: value,
+              })),
+            },
+          ]
+        : [];
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.config.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: toPhoneNumber,
+        type: 'template',
+        template: {
+          name: template.templateName.trim(),
+          language: { code: template.languageCode || 'es' },
+          components,
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(
+        `Error enviando plantilla WhatsApp Meta (${template.templateName}, ${res.status}): ${errBody}`
+      );
     }
   }
 }

@@ -27,6 +27,9 @@ const envSchema = z.object({
   META_WA_ACCESS_TOKEN: z.string().default('access-token'),
   META_WA_PHONE_NUMBER_ID: z.string().default('phone-number-id'),
   META_WA_API_VERSION: z.string().default('v21.0'),
+  META_WA_TEMPLATE_LANG: z.string().default('es'),
+  META_WA_TEMPLATE_WELCOME: z.string().optional().default(''),
+  META_WA_TEMPLATE_TRIAL_ENDED: z.string().optional().default(''),
 
   EVOLUTION_API_URL: z.string().optional().default(''),
   EVOLUTION_API_KEY: z.string().optional().default(''),
@@ -46,6 +49,7 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
   WEB_REGISTRATION_URL: z.string().url().default('https://biovolt.dashbportal.com/registro'),
+  PAYMENT_LINK_URL: z.string().url().default('https://biovolt.dashbportal.com/#planes'),
   WHATSAPP_BOT_NUMBER: z.string().default('51954750523'),
   PLAN_BASICO_PRICE_LABEL: z.string().default('S/ 30 al mes (~$9 USD)'),
   PLAN_FAMILIAR_PRICE_LABEL: z

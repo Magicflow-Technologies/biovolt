@@ -67,6 +67,7 @@ async function bootstrap(): Promise<void> {
       conversationHistoryLimit: env.CONVERSATION_HISTORY_LIMIT,
       requireWebRegistration: env.REQUIRE_WEB_REGISTRATION,
       webRegistrationUrl: env.WEB_REGISTRATION_URL,
+      paymentLinkUrl: env.PAYMENT_LINK_URL,
       planBasicoPriceLabel: env.PLAN_BASICO_PRICE_LABEL,
       planFamiliarPriceLabel: env.PLAN_FAMILIAR_PRICE_LABEL,
     },
@@ -121,6 +122,9 @@ async function bootstrap(): Promise<void> {
     whatsappBotNumber: env.WHATSAPP_BOT_NUMBER,
     planBasicoPriceLabel: env.PLAN_BASICO_PRICE_LABEL,
     planFamiliarPriceLabel: env.PLAN_FAMILIAR_PRICE_LABEL,
+    whatsappProvider: provider,
+    welcomeTemplateName: env.META_WA_TEMPLATE_WELCOME,
+    templateLanguageCode: env.META_WA_TEMPLATE_LANG,
   });
 
   registerPortalRoutes(app, {

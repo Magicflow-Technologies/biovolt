@@ -1,4 +1,8 @@
-import type { NormalizedWhatsAppMessage, WhatsAppProvider } from '../types.js';
+import type {
+  NormalizedWhatsAppMessage,
+  WhatsAppProvider,
+  WhatsAppTemplatePayload,
+} from '../types.js';
 
 export interface EvolutionConfig {
   apiUrl: string;
@@ -149,5 +153,16 @@ export class EvolutionWhatsAppProvider implements WhatsAppProvider {
       const errBody = await res.text();
       throw new Error(`Error enviando mensaje Evolution API (${res.status}): ${errBody}`);
     }
+  }
+
+  async sendTemplateMessage(
+    toPhoneNumber: string,
+    template: WhatsAppTemplatePayload
+  ): Promise<void> {
+    const summary = template.bodyParams.join(' · ');
+    await this.sendTextMessage(
+      toPhoneNumber,
+      summary || `Notificación BioVolt (${template.templateName})`
+    );
   }
 }
