@@ -6,7 +6,7 @@
   "description": "Backend SaaS conversacional de acompañamiento nutricional y hábitos por WhatsApp (DeepSeek API + Supabase + Cero RAG Vectorial)",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
