@@ -22,6 +22,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 COPY agent ./agent
+COPY web ./web
 
 USER node
 EXPOSE 3000

@@ -18,6 +18,10 @@ import { MetaCloudWhatsAppProvider } from './whatsapp/providers/metaCloudProvide
 import type { WhatsAppProvider } from './whatsapp/types.js';
 import { WhisperMemoryVoiceTranscriber } from './whatsapp/voiceTranscriber.js';
 import { registerWhatsAppWebhookRoutes } from './whatsapp/webhookHandler.js';
+import {
+  registerWebRoutes,
+  SupabaseWebRegistrationPersistence,
+} from './web/registerRoute.js';
 
 async function bootstrap(): Promise<void> {
   const env = getEnv();
@@ -105,6 +109,16 @@ async function bootstrap(): Promise<void> {
     verifyToken: env.META_WA_VERIFY_TOKEN,
     debounceWindowMs: env.DEBOUNCE_WINDOW_MS,
     logger: app.log,
+  });
+
+  // 7. Landing + Registro y Semáforo Web (en el mismo dominio / puerto)
+  const webDir = path.resolve(process.cwd(), env.WEB_DIR);
+  registerWebRoutes(app, {
+    webDir,
+    persistence: new SupabaseWebRegistrationPersistence(supabase),
+    whatsappBotNumber: env.WHATSAPP_BOT_NUMBER,
+    planBasicoPriceLabel: env.PLAN_BASICO_PRICE_LABEL,
+    planFamiliarPriceLabel: env.PLAN_FAMILIAR_PRICE_LABEL,
   });
 
   const shutdown = async () => {

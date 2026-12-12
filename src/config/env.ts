@@ -6,6 +6,7 @@ const envSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   AGENT_DIR: z.string().default('./agent'),
+  WEB_DIR: z.string().default('./web'),
 
   DEEPSEEK_API_KEY: z.string().min(1).default('test-key'),
   DEEPSEEK_BASE_URL: z.string().url().default('https://api.deepseek.com'),
@@ -45,6 +46,7 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
   WEB_REGISTRATION_URL: z.string().url().default('https://biovolt.dashbportal.com/registro'),
+  WHATSAPP_BOT_NUMBER: z.string().default('51954750523'),
   PLAN_BASICO_PRICE_LABEL: z.string().default('S/ 30 al mes (~$9 USD)'),
   PLAN_FAMILIAR_PRICE_LABEL: z
     .string()

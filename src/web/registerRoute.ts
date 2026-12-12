@@ -1,0 +1,355 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { AppSupabaseClient } from '../db/supabaseClient.js';
+import type { PeruRegion, TrafficLight, UserStatus } from '../db/types.js';
+
+const ALLOWED_WEB_CONDITIONS = [
+  'gastritis',
+  'reflujo',
+  'higado_graso',
+  'calculos_vesicula',
+  'sin_vesicula',
+  'sin_apendice',
+  'menopausia',
+  'estres_cronico_insomnio',
+  'hipertension',
+  'diabetes_medicada',
+  'enfermedad_renal',
+  'embarazo_lactancia',
+  'trasplante_inmunosupresores',
+] as const;
+
+const RED_CONDITIONS = new Set<string>([
+  'trasplante_inmunosupresores',
+  'enfermedad_renal',
+  'embarazo_lactancia',
+  'hipertension',
+  'diabetes_medicada',
+]);
+
+const YELLOW_CONDITIONS = new Set<string>([
+  'gastritis',
+  'reflujo',
+  'higado_graso',
+  'calculos_vesicula',
+  'sin_vesicula',
+  'sin_apendice',
+  'menopausia',
+  'estres_cronico_insomnio',
+]);
+
+export const webRegistrationSchema = z.object({
+  fullName: z.string().trim().min(2, 'Ingresa tu nombre completo').max(80),
+  phoneNumber: z.string().trim().min(7, 'Ingresa un número de WhatsApp válido').max(25),
+  age: z.coerce.number().int().min(1).max(120),
+  sex: z.enum(['M', 'F', 'OTRO']),
+  regionPeru: z.enum(['Costa', 'Sierra', 'Selva']),
+  primaryGoal: z.string().trim().min(3).max(160),
+  conditions: z.array(z.enum(ALLOWED_WEB_CONDITIONS)).default([]),
+  medications: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  acceptedConsent: z.literal(true, {
+    errorMap: () => ({
+      message: 'Debes aceptar el consentimiento informado (Ley N.° 29733).',
+    }),
+  }),
+});
+
+export type WebRegistrationPayload = z.infer<typeof webRegistrationSchema>;
+
+export interface WebTrafficLightResult {
+  trafficLight: TrafficLight;
+  status: UserStatus;
+  canProceedToWhatsApp: boolean;
+  message: string;
+}
+
+/**
+ * Normaliza números de Perú/WhatsApp al formato exacto que envía Meta Cloud API (ej. 51941523331).
+ */
+export function normalizeWhatsAppPhone(rawPhone: string): string | null {
+  const digits = rawPhone.replace(/\D/g, '');
+  if (/^9\d{8}$/.test(digits)) {
+    return `51${digits}`;
+  }
+  if (/^519\d{8}$/.test(digits)) {
+    return digits;
+  }
+  if (/^\d{10,15}$/.test(digits)) {
+    return digits;
+  }
+  return null;
+}
+
+/**
+ * Semáforo clínico inicial del formulario web (hardcoded en backend).
+ */
+export function evaluateWebTrafficLight(
+  conditions: readonly string[],
+  age: number
+): WebTrafficLightResult {
+  const hasRedCondition = conditions.some((c) => RED_CONDITIONS.has(c));
+
+  if (hasRedCondition || age < 2) {
+    return {
+      trafficLight: 'ROJO',
+      status: 'BLOQUEADO_ROJO',
+      canProceedToWhatsApp: false,
+      message:
+        'Por las condiciones que marcaste (o edad), priorizamos tu seguridad: nuestro acompañamiento automatizado no puede activarse sin visto bueno previo de tu médico tratante o especialista.',
+    };
+  }
+
+  const hasYellowCondition = conditions.some((c) => YELLOW_CONDITIONS.has(c));
+  if (hasYellowCondition) {
+    return {
+      trafficLight: 'AMARILLO',
+      status: 'LEAD',
+      canProceedToWhatsApp: true,
+      message:
+        'Tu ficha inicial quedó registrada con candados de adaptación personalizados. Recuerda que nuestro acompañamiento es educativo y complementario a tu control médico. Ya puedes entrar a WhatsApp para tu diagnóstico rápido.',
+    };
+  }
+
+  return {
+    trafficLight: 'VERDE',
+    status: 'LEAD',
+    canProceedToWhatsApp: true,
+    message:
+      'Tu filtro inicial salió en verde y tu perfil ya está activo en nuestro sistema. Abre el chat de WhatsApp para completar tu diagnóstico rápido de 2 minutos.',
+  };
+}
+
+export interface WebRegistrationPersistence {
+  registerLeadOrBlocked(input: {
+    phoneNumber: string;
+    fullName: string;
+    age: number;
+    sex: 'M' | 'F' | 'OTRO';
+    regionPeru: PeruRegion;
+    primaryGoal: string;
+    conditions: string[];
+    medications: string[];
+    trafficLight: TrafficLight;
+    status: UserStatus;
+  }): Promise<{ alreadyActiveSubscriber: boolean; effectiveStatus: UserStatus; effectiveTrafficLight: TrafficLight }>;
+}
+
+export class SupabaseWebRegistrationPersistence implements WebRegistrationPersistence {
+  constructor(private readonly supabase: AppSupabaseClient) {}
+
+  async registerLeadOrBlocked(input: {
+    phoneNumber: string;
+    fullName: string;
+    age: number;
+    sex: 'M' | 'F' | 'OTRO';
+    regionPeru: PeruRegion;
+    primaryGoal: string;
+    conditions: string[];
+    medications: string[];
+    trafficLight: TrafficLight;
+    status: UserStatus;
+  }): Promise<{
+    alreadyActiveSubscriber: boolean;
+    effectiveStatus: UserStatus;
+    effectiveTrafficLight: TrafficLight;
+  }> {
+    const { data: existing, error: findError } = await this.supabase
+      .from('users')
+      .select('id, status, traffic_light')
+      .eq('phone_number', input.phoneNumber)
+      .maybeSingle();
+
+    if (findError) {
+      throw new Error(`Error consultando usuario existente: ${findError.message}`);
+    }
+
+    // No degradar usuarios ya suscritos activos si vuelven a llenar el formulario web
+    if (
+      existing &&
+      ['ONBOARDING', 'ACTIVO_FASE_1', 'ACTIVO_FASE_2', 'ACTIVO_FASE_3'].includes(existing.status)
+    ) {
+      return {
+        alreadyActiveSubscriber: true,
+        effectiveStatus: existing.status as UserStatus,
+        effectiveTrafficLight: existing.traffic_light as TrafficLight,
+      };
+    }
+
+    let userId: string;
+    if (existing) {
+      const { data: updated, error: updateErr } = await this.supabase
+        .from('users')
+        .update({
+          full_name: input.fullName,
+          status: input.status,
+          traffic_light: input.trafficLight,
+        })
+        .eq('id', existing.id)
+        .select('id')
+        .single();
+
+      if (updateErr) {
+        throw new Error(`Error actualizando registro web de usuario: ${updateErr.message}`);
+      }
+      userId = String(updated.id);
+    } else {
+      const { data: created, error: insertErr } = await this.supabase
+        .from('users')
+        .insert({
+          phone_number: input.phoneNumber,
+          full_name: input.fullName,
+          status: input.status,
+          traffic_light: input.trafficLight,
+        })
+        .select('id')
+        .single();
+
+      if (insertErr) {
+        throw new Error(`Error creando registro web de usuario: ${insertErr.message}`);
+      }
+      userId = String(created.id);
+    }
+
+    const { error: profileErr } = await this.supabase
+      .from('biological_profiles')
+      .upsert(
+        {
+          user_id: userId,
+          age: input.age,
+          sex: input.sex,
+          region_peru: input.regionPeru,
+          baseline_conditions: Array.from(new Set(input.conditions)),
+          medications: input.medications,
+          current_goals: input.primaryGoal,
+        },
+        { onConflict: 'user_id' }
+      );
+
+    if (profileErr) {
+      throw new Error(`Error guardando ficha biológica inicial: ${profileErr.message}`);
+    }
+
+    return {
+      alreadyActiveSubscriber: false,
+      effectiveStatus: input.status,
+      effectiveTrafficLight: input.trafficLight,
+    };
+  }
+}
+
+export interface WebRoutesOptions {
+  webDir: string;
+  persistence: WebRegistrationPersistence;
+  whatsappBotNumber: string;
+  planBasicoPriceLabel: string;
+  planFamiliarPriceLabel: string;
+}
+
+async function sendStaticFile(
+  reply: FastifyReply,
+  filePath: string,
+  contentType: string
+): Promise<FastifyReply> {
+  const content = await readFile(filePath, 'utf-8');
+  return reply.code(200).type(contentType).send(content);
+}
+
+export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOptions): void {
+  const indexHtmlPath = path.join(options.webDir, 'index.html');
+  const stylesCssPath = path.join(options.webDir, 'styles.css');
+  const appJsPath = path.join(options.webDir, 'app.js');
+
+  app.get('/', async (_req, reply) => sendStaticFile(reply, indexHtmlPath, 'text/html; charset=utf-8'));
+  app.get('/registro', async (_req, reply) =>
+    sendStaticFile(reply, indexHtmlPath, 'text/html; charset=utf-8')
+  );
+  app.get('/styles.css', async (_req, reply) =>
+    sendStaticFile(reply, stylesCssPath, 'text/css; charset=utf-8')
+  );
+  app.get('/app.js', async (_req, reply) =>
+    sendStaticFile(reply, appJsPath, 'application/javascript; charset=utf-8')
+  );
+
+  app.get('/api/public-config', async () => ({
+    whatsappBotNumber: options.whatsappBotNumber,
+    planBasicoPriceLabel: options.planBasicoPriceLabel,
+    planFamiliarPriceLabel: options.planFamiliarPriceLabel,
+  }));
+
+  app.post('/api/register', async (req: FastifyRequest, reply: FastifyReply) => {
+    // Desempaquetar req.body si el parser global rawBody de webhookHandler lo envolvió
+    const rawBodyObj = req.body as { parsed?: unknown } | unknown;
+    const payloadCandidate =
+      rawBodyObj && typeof rawBodyObj === 'object' && 'parsed' in rawBodyObj
+        ? (rawBodyObj as { parsed: unknown }).parsed
+        : rawBodyObj;
+
+    const parsed = webRegistrationSchema.safeParse(payloadCandidate);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0]?.message ?? 'Datos de registro inválidos.';
+      return reply.code(400).send({ error: firstIssue });
+    }
+
+    const data = parsed.data;
+    const normalizedPhone = normalizeWhatsAppPhone(data.phoneNumber);
+    if (!normalizedPhone) {
+      return reply.code(400).send({
+        error: 'Ingresa un número de WhatsApp válido (ej. 941523331 o +51 941523331).',
+      });
+    }
+
+    const evaluation = evaluateWebTrafficLight(data.conditions, data.age);
+
+    try {
+      const saved = await options.persistence.registerLeadOrBlocked({
+        phoneNumber: normalizedPhone,
+        fullName: data.fullName,
+        age: data.age,
+        sex: data.sex,
+        regionPeru: data.regionPeru,
+        primaryGoal: data.primaryGoal,
+        conditions: data.conditions,
+        medications: data.medications,
+        trafficLight: evaluation.trafficLight,
+        status: evaluation.status,
+      });
+
+      const botDigits = options.whatsappBotNumber.replace(/\D/g, '');
+      const prefilledText = encodeURIComponent(
+        `Hola, soy ${data.fullName}. Acabo de completar mi registro web.`
+      );
+      const whatsappUrl =
+        evaluation.canProceedToWhatsApp && botDigits
+          ? `https://wa.me/${botDigits}?text=${prefilledText}`
+          : null;
+
+      if (saved.alreadyActiveSubscriber) {
+        return reply.code(200).send({
+          trafficLight: saved.effectiveTrafficLight,
+          status: saved.effectiveStatus,
+          normalizedPhone,
+          canProceedToWhatsApp: true,
+          whatsappUrl: botDigits ? `https://wa.me/${botDigits}?text=${prefilledText}` : null,
+          message:
+            'Tu número ya cuenta con un acompañamiento activo. Puedes continuar directamente en tu chat de WhatsApp.',
+        });
+      }
+
+      return reply.code(201).send({
+        trafficLight: evaluation.trafficLight,
+        status: evaluation.status,
+        normalizedPhone,
+        canProceedToWhatsApp: evaluation.canProceedToWhatsApp,
+        whatsappUrl,
+        message: evaluation.message,
+      });
+    } catch (err) {
+      req.log.error({ err }, 'Error guardando registro web en Supabase');
+      return reply.code(500).send({
+        error: 'No pudimos guardar tu registro en este momento. Intenta nuevamente en unos segundos.',
+      });
+    }
+  });
+}
