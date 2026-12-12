@@ -1,5 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { normalizeLabFlagCode, type LabFlagCode } from '../../config/constants.js';
+import type { AppSupabaseClient } from '../supabaseClient.js';
 
 export interface LabFlagRepository {
   getConfirmedFlagsByUserId(userId: string): Promise<LabFlagCode[]>;
@@ -16,7 +16,7 @@ export interface LabFlagRepository {
 }
 
 export class SupabaseLabFlagRepository implements LabFlagRepository {
-  constructor(private readonly supabase: SupabaseClient) {}
+  constructor(private readonly supabase: AppSupabaseClient) {}
 
   async getConfirmedFlagsByUserId(userId: string): Promise<LabFlagCode[]> {
     const { data, error } = await this.supabase

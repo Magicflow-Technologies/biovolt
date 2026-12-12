@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppSupabaseClient } from '../supabaseClient.js';
 import type { BiologicalProfileRecord, PendingProfileConfirmation } from '../types.js';
 
 export interface ProfileRepository {
@@ -14,7 +14,7 @@ export interface ProfileRepository {
 }
 
 export class SupabaseProfileRepository implements ProfileRepository {
-  constructor(private readonly supabase: SupabaseClient) {}
+  constructor(private readonly supabase: AppSupabaseClient) {}
 
   async getOrCreateByUserId(userId: string): Promise<BiologicalProfileRecord> {
     const { data, error } = await this.supabase

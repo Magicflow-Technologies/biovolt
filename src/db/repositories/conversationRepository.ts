@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppSupabaseClient } from '../supabaseClient.js';
 import type { AgentAuditLogInput, ConversationMessageRecord, MediaType } from '../types.js';
 
 export interface ConversationRepository {
@@ -15,7 +15,7 @@ export interface ConversationRepository {
 }
 
 export class SupabaseConversationRepository implements ConversationRepository {
-  constructor(private readonly supabase: SupabaseClient) {}
+  constructor(private readonly supabase: AppSupabaseClient) {}
 
   async getRecentMessages(userId: string, limit: number): Promise<ConversationMessageRecord[]> {
     const { data, error } = await this.supabase

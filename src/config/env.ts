@@ -17,6 +17,7 @@ const envSchema = z.object({
 
   SUPABASE_URL: z.string().url().default('https://example.supabase.co'),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).default('test-service-role-key'),
+  SUPABASE_SCHEMA: z.string().min(1).default('biovolt_bd'),
 
   WHATSAPP_PROVIDER: z.enum(['meta', 'evolution']).default('meta'),
 

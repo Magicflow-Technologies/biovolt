@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppSupabaseClient } from '../supabaseClient.js';
 import type { TrafficLight, UserRecord, UserStatus } from '../types.js';
 
 export interface QuotaCheckResult {
@@ -19,7 +19,7 @@ export interface UserRepository {
 }
 
 export class SupabaseUserRepository implements UserRepository {
-  constructor(private readonly supabase: SupabaseClient) {}
+  constructor(private readonly supabase: AppSupabaseClient) {}
 
   async findByPhone(phoneNumber: string): Promise<UserRecord | null> {
     const { data, error } = await this.supabase

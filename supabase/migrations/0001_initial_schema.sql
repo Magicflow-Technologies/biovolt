@@ -1,19 +1,29 @@
 -- ============================================================================
 -- Migración 0001: Esquema inicial SaaS de Acompañamiento Nutricional (WhatsApp)
+-- Schema dedicado: biovolt_bd
 -- Motor: PostgreSQL (Supabase) con Row Level Security (RLS)
 -- Principios: Zero-Retention para archivos clínicos, RF-05 confirmación expresa,
 --             catálogo cerrado 80/20 (16 códigos) y control estricto de fases.
+--
+-- IMPORTANTE EN SUPABASE DASHBOARD:
+-- Ve a Project Settings → API → Exposed schemas y agrega: biovolt_bd
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
+CREATE SCHEMA IF NOT EXISTS biovolt_bd;
+
 -- ----------------------------------------------------------------------------
--- 1. TIPOS ENUMERADOS
+-- 1. TIPOS ENUMERADOS (en schema biovolt_bd)
 -- ----------------------------------------------------------------------------
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'user_status_enum') THEN
-    CREATE TYPE public.user_status_enum AS ENUM (
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'user_status_enum' AND n.nspname = 'biovolt_bd'
+  ) THEN
+    CREATE TYPE biovolt_bd.user_status_enum AS ENUM (
       'LEAD',
       'ONBOARDING',
       'ACTIVO_FASE_1',
@@ -24,16 +34,24 @@ BEGIN
     );
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'traffic_light_enum') THEN
-    CREATE TYPE public.traffic_light_enum AS ENUM (
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'traffic_light_enum' AND n.nspname = 'biovolt_bd'
+  ) THEN
+    CREATE TYPE biovolt_bd.traffic_light_enum AS ENUM (
       'VERDE',
       'AMARILLO',
       'ROJO'
     );
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'subscription_status_enum') THEN
-    CREATE TYPE public.subscription_status_enum AS ENUM (
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'subscription_status_enum' AND n.nspname = 'biovolt_bd'
+  ) THEN
+    CREATE TYPE biovolt_bd.subscription_status_enum AS ENUM (
       'NONE',
       'ACTIVE',
       'PAST_DUE',
@@ -42,16 +60,24 @@ BEGIN
     );
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'peru_region_enum') THEN
-    CREATE TYPE public.peru_region_enum AS ENUM (
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'peru_region_enum' AND n.nspname = 'biovolt_bd'
+  ) THEN
+    CREATE TYPE biovolt_bd.peru_region_enum AS ENUM (
       'Costa',
       'Sierra',
       'Selva'
     );
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'router_urgency_enum') THEN
-    CREATE TYPE public.router_urgency_enum AS ENUM (
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'router_urgency_enum' AND n.nspname = 'biovolt_bd'
+  ) THEN
+    CREATE TYPE biovolt_bd.router_urgency_enum AS ENUM (
       'LOW',
       'MEDIUM',
       'RED_FLAG'
@@ -60,14 +86,14 @@ BEGIN
 END $$;
 
 -- ----------------------------------------------------------------------------
--- 2. TABLA: users
+-- 2. TABLA: biovolt_bd.users
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.users (
+CREATE TABLE IF NOT EXISTS biovolt_bd.users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   phone_number TEXT NOT NULL UNIQUE,
   full_name TEXT,
-  status public.user_status_enum NOT NULL DEFAULT 'LEAD',
-  traffic_light public.traffic_light_enum NOT NULL DEFAULT 'VERDE',
+  status biovolt_bd.user_status_enum NOT NULL DEFAULT 'LEAD',
+  traffic_light biovolt_bd.traffic_light_enum NOT NULL DEFAULT 'VERDE',
 
   -- Control de fases y reevaluaciones periódicas (ej. Mes 4 / 120 días)
   phase_started_at TIMESTAMPTZ,
@@ -80,7 +106,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   -- Suscripción y cuotas (Plan Básico S/ 30 / ~$9 USD mensuales)
   plan_type TEXT NOT NULL DEFAULT 'LEAD_FREE'
     CHECK (plan_type IN ('LEAD_FREE', 'PLAN_BASICO', 'PLAN_FAMILIAR')),
-  subscription_status public.subscription_status_enum NOT NULL DEFAULT 'NONE',
+  subscription_status biovolt_bd.subscription_status_enum NOT NULL DEFAULT 'NONE',
   subscription_expires_at TIMESTAMPTZ,
   monthly_message_count INTEGER NOT NULL DEFAULT 0 CHECK (monthly_message_count >= 0),
   quota_reset_at TIMESTAMPTZ NOT NULL DEFAULT (DATE_TRUNC('month', NOW()) + INTERVAL '1 month'),
@@ -89,20 +115,20 @@ CREATE TABLE IF NOT EXISTS public.users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_users_phone_number ON public.users (phone_number);
-CREATE INDEX IF NOT EXISTS idx_users_status_traffic ON public.users (status, traffic_light);
-CREATE INDEX IF NOT EXISTS idx_users_next_evaluation ON public.users (next_evaluation_at)
+CREATE INDEX IF NOT EXISTS idx_users_phone_number ON biovolt_bd.users (phone_number);
+CREATE INDEX IF NOT EXISTS idx_users_status_traffic ON biovolt_bd.users (status, traffic_light);
+CREATE INDEX IF NOT EXISTS idx_users_next_evaluation ON biovolt_bd.users (next_evaluation_at)
   WHERE next_evaluation_at IS NOT NULL;
 
 -- ----------------------------------------------------------------------------
--- 3. TABLA: biological_profiles (Ficha Biológica Viva — RF-05, relación 1:1)
+-- 3. TABLA: biovolt_bd.biological_profiles (Ficha Biológica Viva — RF-05, 1:1)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.biological_profiles (
+CREATE TABLE IF NOT EXISTS biovolt_bd.biological_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL UNIQUE REFERENCES public.users (id) ON DELETE CASCADE,
+  user_id UUID NOT NULL UNIQUE REFERENCES biovolt_bd.users (id) ON DELETE CASCADE,
   age SMALLINT CHECK (age IS NULL OR (age >= 0 AND age <= 120)),
   sex TEXT CHECK (sex IS NULL OR sex IN ('M', 'F', 'OTRO')),
-  region_peru public.peru_region_enum,
+  region_peru biovolt_bd.peru_region_enum,
 
   -- Etiquetas estandarizadas: gastritis, reflujo, calculos_vesicula, sin_vesicula,
   -- sin_apendice, hipertension, diabetes_medicada, enfermedad_renal,
@@ -122,17 +148,17 @@ CREATE TABLE IF NOT EXISTS public.biological_profiles (
 );
 
 CREATE INDEX IF NOT EXISTS idx_bio_profiles_conditions_gin
-  ON public.biological_profiles USING GIN (baseline_conditions);
+  ON biovolt_bd.biological_profiles USING GIN (baseline_conditions);
 
 -- ----------------------------------------------------------------------------
--- 4. TABLA: lab_flag_catalog (Catálogo cerrado 80/20 de 16 códigos estándar)
+-- 4. TABLA: biovolt_bd.lab_flag_catalog (Catálogo cerrado 80/20 de 16 códigos)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.lab_flag_catalog (
+CREATE TABLE IF NOT EXISTS biovolt_bd.lab_flag_catalog (
   flag_code TEXT PRIMARY KEY,
   category TEXT NOT NULL,
   display_name TEXT NOT NULL,
   clinical_summary TEXT NOT NULL,
-  recommended_traffic_light public.traffic_light_enum NOT NULL DEFAULT 'AMARILLO',
+  recommended_traffic_light biovolt_bd.traffic_light_enum NOT NULL DEFAULT 'AMARILLO',
   requires_medical_hold BOOLEAN NOT NULL DEFAULT FALSE,
   blocks_high_sodium BOOLEAN NOT NULL DEFAULT FALSE,
   blocks_fasting BOOLEAN NOT NULL DEFAULT FALSE,
@@ -140,7 +166,7 @@ CREATE TABLE IF NOT EXISTS public.lab_flag_catalog (
 );
 
 -- Seed idempotente de los 16 códigos estándar
-INSERT INTO public.lab_flag_catalog (
+INSERT INTO biovolt_bd.lab_flag_catalog (
   flag_code,
   category,
   display_name,
@@ -177,28 +203,26 @@ ON CONFLICT (flag_code) DO UPDATE SET
   blocks_fasting = EXCLUDED.blocks_fasting;
 
 -- ----------------------------------------------------------------------------
--- 5. TABLA: user_lab_flags
+-- 5. TABLA: biovolt_bd.user_lab_flags
 --    Solo guarda (user_id, flag_code, confirmed_by_user, recorded_at).
 --    NUNCA archivos PDF/imágenes ni valores numéricos crudos.
 --    CHECK (confirmed_by_user = TRUE) refuerza RF-05 a nivel de base de datos.
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.user_lab_flags (
+CREATE TABLE IF NOT EXISTS biovolt_bd.user_lab_flags (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
-  flag_code TEXT NOT NULL REFERENCES public.lab_flag_catalog (flag_code) ON DELETE RESTRICT,
+  user_id UUID NOT NULL REFERENCES biovolt_bd.users (id) ON DELETE CASCADE,
+  flag_code TEXT NOT NULL REFERENCES biovolt_bd.lab_flag_catalog (flag_code) ON DELETE RESTRICT,
   confirmed_by_user BOOLEAN NOT NULL CHECK (confirmed_by_user = TRUE),
   recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (user_id, flag_code)
 );
 
-CREATE INDEX IF NOT EXISTS idx_user_lab_flags_user_id ON public.user_lab_flags (user_id);
+CREATE INDEX IF NOT EXISTS idx_user_lab_flags_user_id ON biovolt_bd.user_lab_flags (user_id);
 
 -- ----------------------------------------------------------------------------
--- 6. TABLA: suggested_lab_categories (Cola de auditoría SIN PII)
---    Registra biomarcadores fuera de los 16 códigos estándar para mejorar el
---    catálogo futuro sin almacenar datos personales sensibles ni user_id.
+-- 6. TABLA: biovolt_bd.suggested_lab_categories (Cola de auditoría SIN PII)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.suggested_lab_categories (
+CREATE TABLE IF NOT EXISTS biovolt_bd.suggested_lab_categories (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   normalized_key TEXT NOT NULL UNIQUE,
   suggested_name TEXT NOT NULL,
@@ -211,11 +235,11 @@ CREATE TABLE IF NOT EXISTS public.suggested_lab_categories (
 );
 
 -- ----------------------------------------------------------------------------
--- 7. TABLA: conversation_messages (Historial acotado / ventana deslizante)
+-- 7. TABLA: biovolt_bd.conversation_messages (Historial acotado)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.conversation_messages (
+CREATE TABLE IF NOT EXISTS biovolt_bd.conversation_messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES biovolt_bd.users (id) ON DELETE CASCADE,
   role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
   content TEXT NOT NULL,
   media_type TEXT NOT NULL DEFAULT 'text'
@@ -225,18 +249,18 @@ CREATE TABLE IF NOT EXISTS public.conversation_messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_conv_messages_user_created
-  ON public.conversation_messages (user_id, created_at DESC);
+  ON biovolt_bd.conversation_messages (user_id, created_at DESC);
 
 -- ----------------------------------------------------------------------------
--- 8. TABLA: agent_audit_logs (Telemetría de enrutamiento, caché y seguridad)
+-- 8. TABLA: biovolt_bd.agent_audit_logs (Telemetría de enrutamiento y caché)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.agent_audit_logs (
+CREATE TABLE IF NOT EXISTS biovolt_bd.agent_audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
-  conversation_message_id UUID REFERENCES public.conversation_messages (id) ON DELETE SET NULL,
+  user_id UUID NOT NULL REFERENCES biovolt_bd.users (id) ON DELETE CASCADE,
+  conversation_message_id UUID REFERENCES biovolt_bd.conversation_messages (id) ON DELETE SET NULL,
   loaded_primary_skills TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
   loaded_secondary_skills TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
-  router_urgency public.router_urgency_enum NOT NULL DEFAULT 'LOW',
+  router_urgency biovolt_bd.router_urgency_enum NOT NULL DEFAULT 'LOW',
   guardrails_triggered TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
   prompt_tokens INTEGER NOT NULL DEFAULT 0,
   cached_prompt_tokens INTEGER NOT NULL DEFAULT 0,
@@ -247,17 +271,17 @@ CREATE TABLE IF NOT EXISTS public.agent_audit_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_audit_user_created
-  ON public.agent_audit_logs (user_id, created_at DESC);
+  ON biovolt_bd.agent_audit_logs (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_agent_audit_urgency
-  ON public.agent_audit_logs (router_urgency, created_at DESC)
+  ON biovolt_bd.agent_audit_logs (router_urgency, created_at DESC)
   WHERE router_urgency = 'RED_FLAG';
 
 -- ----------------------------------------------------------------------------
--- 9. TABLA: human_escalations (Soporte humano / Ley N.° 29733 / alertas rojas)
+-- 9. TABLA: biovolt_bd.human_escalations (Soporte / Ley N.° 29733 / alertas)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.human_escalations (
+CREATE TABLE IF NOT EXISTS biovolt_bd.human_escalations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES biovolt_bd.users (id) ON DELETE CASCADE,
   reason TEXT NOT NULL
     CHECK (reason IN ('BILLING', 'TECHNICAL', 'CANCELLATION', 'DATA_DELETION_29733', 'RED_FLAG_MEDICAL', 'OTHER')),
   summary TEXT NOT NULL,
@@ -267,12 +291,12 @@ CREATE TABLE IF NOT EXISTS public.human_escalations (
 );
 
 CREATE INDEX IF NOT EXISTS idx_human_escalations_status
-  ON public.human_escalations (status, created_at DESC);
+  ON biovolt_bd.human_escalations (status, created_at DESC);
 
 -- ----------------------------------------------------------------------------
 -- 10. TRIGGERS Y FUNCIONES DE INTEGRIDAD CLÍNICA Y CUOTAS
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.set_updated_at()
+CREATE OR REPLACE FUNCTION biovolt_bd.set_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
@@ -282,30 +306,30 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_users_updated_at ON public.users;
+DROP TRIGGER IF EXISTS trg_users_updated_at ON biovolt_bd.users;
 CREATE TRIGGER trg_users_updated_at
-  BEFORE UPDATE ON public.users
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  BEFORE UPDATE ON biovolt_bd.users
+  FOR EACH ROW EXECUTE FUNCTION biovolt_bd.set_updated_at();
 
-DROP TRIGGER IF EXISTS trg_biological_profiles_updated_at ON public.biological_profiles;
+DROP TRIGGER IF EXISTS trg_biological_profiles_updated_at ON biovolt_bd.biological_profiles;
 CREATE TRIGGER trg_biological_profiles_updated_at
-  BEFORE UPDATE ON public.biological_profiles
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  BEFORE UPDATE ON biovolt_bd.biological_profiles
+  FOR EACH ROW EXECUTE FUNCTION biovolt_bd.set_updated_at();
 
 -- Defensa en profundidad en BD: trasplante_inmunosupresores fuerza traffic_light = 'ROJO'
-CREATE OR REPLACE FUNCTION public.enforce_transplant_red_flag()
+CREATE OR REPLACE FUNCTION biovolt_bd.enforce_transplant_red_flag()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 BEGIN
   IF 'trasplante_inmunosupresores' = ANY(NEW.baseline_conditions) THEN
-    UPDATE public.users
+    UPDATE biovolt_bd.users
     SET
       traffic_light = 'ROJO',
       status = CASE
         WHEN status IN ('ACTIVO_FASE_1', 'ACTIVO_FASE_2', 'ACTIVO_FASE_3', 'ONBOARDING')
-          THEN 'BLOQUEADO_ROJO'::public.user_status_enum
+          THEN 'BLOQUEADO_ROJO'::biovolt_bd.user_status_enum
         ELSE status
       END,
       updated_at = NOW()
@@ -315,13 +339,13 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_enforce_transplant_red_flag ON public.biological_profiles;
+DROP TRIGGER IF EXISTS trg_enforce_transplant_red_flag ON biovolt_bd.biological_profiles;
 CREATE TRIGGER trg_enforce_transplant_red_flag
-  AFTER INSERT OR UPDATE OF baseline_conditions ON public.biological_profiles
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_transplant_red_flag();
+  AFTER INSERT OR UPDATE OF baseline_conditions ON biovolt_bd.biological_profiles
+  FOR EACH ROW EXECUTE FUNCTION biovolt_bd.enforce_transplant_red_flag();
 
 -- Incremento atómico de cuota mensual con reseteo automático al cruzar quota_reset_at
-CREATE OR REPLACE FUNCTION public.consume_user_message_quota(
+CREATE OR REPLACE FUNCTION biovolt_bd.consume_user_message_quota(
   p_user_id UUID,
   p_monthly_limit INTEGER
 )
@@ -339,7 +363,7 @@ DECLARE
 BEGIN
   SELECT u.monthly_message_count, u.quota_reset_at
   INTO v_count, v_reset
-  FROM public.users u
+  FROM biovolt_bd.users u
   WHERE u.id = p_user_id
   FOR UPDATE;
 
@@ -360,7 +384,7 @@ BEGIN
 
   v_count := v_count + 1;
 
-  UPDATE public.users
+  UPDATE biovolt_bd.users
   SET
     monthly_message_count = v_count,
     quota_reset_at = v_reset,
@@ -372,7 +396,7 @@ END;
 $$;
 
 -- Upsert seguro sin PII para suggested_lab_categories
-CREATE OR REPLACE FUNCTION public.record_suggested_lab_category(
+CREATE OR REPLACE FUNCTION biovolt_bd.record_suggested_lab_category(
   p_normalized_key TEXT,
   p_suggested_name TEXT,
   p_context_hint TEXT DEFAULT NULL
@@ -382,7 +406,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 BEGIN
-  INSERT INTO public.suggested_lab_categories (
+  INSERT INTO biovolt_bd.suggested_lab_categories (
     normalized_key,
     suggested_name,
     context_hint,
@@ -399,75 +423,111 @@ BEGIN
     NOW()
   )
   ON CONFLICT (normalized_key) DO UPDATE SET
-    occurrence_count = public.suggested_lab_categories.occurrence_count + 1,
+    occurrence_count = biovolt_bd.suggested_lab_categories.occurrence_count + 1,
     last_seen_at = NOW();
 END;
 $$;
 
 -- ----------------------------------------------------------------------------
--- 11. ROW LEVEL SECURITY (RLS) EN TODAS LAS TABLAS
+-- 11. PERMISOS DE SCHEMA Y ROW LEVEL SECURITY (RLS) EN TODAS LAS TABLAS
 -- ----------------------------------------------------------------------------
-ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.biological_profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.lab_flag_catalog ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.user_lab_flags ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.suggested_lab_categories ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.conversation_messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.agent_audit_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.human_escalations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON SCHEMA biovolt_bd FROM PUBLIC;
+REVOKE ALL ON SCHEMA biovolt_bd FROM anon;
+
+GRANT USAGE ON SCHEMA biovolt_bd TO service_role;
+GRANT USAGE ON SCHEMA biovolt_bd TO authenticated;
+
+GRANT ALL ON ALL TABLES IN SCHEMA biovolt_bd TO service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA biovolt_bd TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA biovolt_bd TO service_role;
+
+GRANT SELECT ON biovolt_bd.users,
+  biovolt_bd.biological_profiles,
+  biovolt_bd.lab_flag_catalog,
+  biovolt_bd.user_lab_flags,
+  biovolt_bd.conversation_messages TO authenticated;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA biovolt_bd
+  GRANT ALL ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA biovolt_bd
+  GRANT ALL ON ROUTINES TO service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA biovolt_bd
+  GRANT ALL ON SEQUENCES TO service_role;
+
+ALTER TABLE biovolt_bd.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE biovolt_bd.biological_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE biovolt_bd.lab_flag_catalog ENABLE ROW LEVEL SECURITY;
+ALTER TABLE biovolt_bd.user_lab_flags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE biovolt_bd.suggested_lab_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE biovolt_bd.conversation_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE biovolt_bd.agent_audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE biovolt_bd.human_escalations ENABLE ROW LEVEL SECURITY;
 
 -- Acceso completo únicamente para el backend (service_role)
+DROP POLICY IF EXISTS "service_role_all_users" ON biovolt_bd.users;
 CREATE POLICY "service_role_all_users"
-  ON public.users FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
+  ON biovolt_bd.users FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
 
+DROP POLICY IF EXISTS "service_role_all_biological_profiles" ON biovolt_bd.biological_profiles;
 CREATE POLICY "service_role_all_biological_profiles"
-  ON public.biological_profiles FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
+  ON biovolt_bd.biological_profiles FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
 
+DROP POLICY IF EXISTS "service_role_all_lab_flag_catalog" ON biovolt_bd.lab_flag_catalog;
 CREATE POLICY "service_role_all_lab_flag_catalog"
-  ON public.lab_flag_catalog FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
+  ON biovolt_bd.lab_flag_catalog FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
 
+DROP POLICY IF EXISTS "service_role_all_user_lab_flags" ON biovolt_bd.user_lab_flags;
 CREATE POLICY "service_role_all_user_lab_flags"
-  ON public.user_lab_flags FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
+  ON biovolt_bd.user_lab_flags FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
 
+DROP POLICY IF EXISTS "service_role_all_suggested_lab_categories" ON biovolt_bd.suggested_lab_categories;
 CREATE POLICY "service_role_all_suggested_lab_categories"
-  ON public.suggested_lab_categories FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
+  ON biovolt_bd.suggested_lab_categories FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
 
+DROP POLICY IF EXISTS "service_role_all_conversation_messages" ON biovolt_bd.conversation_messages;
 CREATE POLICY "service_role_all_conversation_messages"
-  ON public.conversation_messages FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
+  ON biovolt_bd.conversation_messages FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
 
+DROP POLICY IF EXISTS "service_role_all_agent_audit_logs" ON biovolt_bd.agent_audit_logs;
 CREATE POLICY "service_role_all_agent_audit_logs"
-  ON public.agent_audit_logs FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
+  ON biovolt_bd.agent_audit_logs FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
 
+DROP POLICY IF EXISTS "service_role_all_human_escalations" ON biovolt_bd.human_escalations;
 CREATE POLICY "service_role_all_human_escalations"
-  ON public.human_escalations FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
+  ON biovolt_bd.human_escalations FOR ALL TO service_role USING (TRUE) WITH CHECK (TRUE);
 
 -- Lectura controlada para usuarios autenticados de un eventual portal web (solo sus propios datos)
+DROP POLICY IF EXISTS "authenticated_read_own_user" ON biovolt_bd.users;
 CREATE POLICY "authenticated_read_own_user"
-  ON public.users FOR SELECT TO authenticated
+  ON biovolt_bd.users FOR SELECT TO authenticated
   USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "authenticated_read_own_profile" ON biovolt_bd.biological_profiles;
 CREATE POLICY "authenticated_read_own_profile"
-  ON public.biological_profiles FOR SELECT TO authenticated
+  ON biovolt_bd.biological_profiles FOR SELECT TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "authenticated_read_lab_catalog" ON biovolt_bd.lab_flag_catalog;
 CREATE POLICY "authenticated_read_lab_catalog"
-  ON public.lab_flag_catalog FOR SELECT TO authenticated
+  ON biovolt_bd.lab_flag_catalog FOR SELECT TO authenticated
   USING (TRUE);
 
+DROP POLICY IF EXISTS "authenticated_read_own_lab_flags" ON biovolt_bd.user_lab_flags;
 CREATE POLICY "authenticated_read_own_lab_flags"
-  ON public.user_lab_flags FOR SELECT TO authenticated
+  ON biovolt_bd.user_lab_flags FOR SELECT TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "authenticated_read_own_messages" ON biovolt_bd.conversation_messages;
 CREATE POLICY "authenticated_read_own_messages"
-  ON public.conversation_messages FOR SELECT TO authenticated
+  ON biovolt_bd.conversation_messages FOR SELECT TO authenticated
   USING (auth.uid() = user_id);
 
 -- Revocar permisos directos al rol anon por principio de mínimo privilegio
-REVOKE ALL ON public.users FROM anon;
-REVOKE ALL ON public.biological_profiles FROM anon;
-REVOKE ALL ON public.lab_flag_catalog FROM anon;
-REVOKE ALL ON public.user_lab_flags FROM anon;
-REVOKE ALL ON public.suggested_lab_categories FROM anon;
-REVOKE ALL ON public.conversation_messages FROM anon;
-REVOKE ALL ON public.agent_audit_logs FROM anon;
-REVOKE ALL ON public.human_escalations FROM anon;
+REVOKE ALL ON biovolt_bd.users FROM anon;
+REVOKE ALL ON biovolt_bd.biological_profiles FROM anon;
+REVOKE ALL ON biovolt_bd.lab_flag_catalog FROM anon;
+REVOKE ALL ON biovolt_bd.user_lab_flags FROM anon;
+REVOKE ALL ON biovolt_bd.suggested_lab_categories FROM anon;
+REVOKE ALL ON biovolt_bd.conversation_messages FROM anon;
+REVOKE ALL ON biovolt_bd.agent_audit_logs FROM anon;
+REVOKE ALL ON biovolt_bd.human_escalations FROM anon;
