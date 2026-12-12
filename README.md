@@ -56,3 +56,24 @@ tests/                     # Suite de pruebas críticas (Vitest)
    npm run dev
    ```
    Healthcheck disponible en `GET http://localhost:3000/health`.
+
+## Despliegue en VPS (Docker Compose)
+
+Pensado para comenzar en un VPS de pruebas compartido y luego migrar a un VPS dedicado sin cambios de código:
+
+```bash
+git clone https://github.com/Magicflow-Technologies/biovolt.git
+cd biovolt
+cp .env.example .env
+# Edita .env con tus credenciales y elige HOST_PORT (por defecto 3010)
+docker compose up -d --build
+```
+
+Verificación local en el VPS:
+```bash
+curl http://127.0.0.1:3010/health
+```
+
+Luego expón `http://127.0.0.1:3010` con tu reverse proxy HTTPS (Nginx, Caddy o Traefik) en un subdominio (ej. `https://bot.tudominio.com`) y configura el webhook de WhatsApp en:
+`https://bot.tudominio.com/webhook/whatsapp`
+

@@ -3,6 +3,7 @@ import type { AgentOrchestrator } from '../agent/orchestrator.js';
 import type { MediaType } from '../db/types.js';
 import { MessageDebouncer, type DebouncedBatch } from './debouncer.js';
 import type { WhatsAppProvider } from './types.js';
+import { PerUserTurnLock } from './userTurnLock.js';
 import type { VoiceTranscriber } from './voiceTranscriber.js';
 
 export interface WebhookHandlerOptions {
@@ -21,8 +22,11 @@ export function registerWhatsAppWebhookRoutes(
   app: FastifyInstance,
   options: WebhookHandlerOptions
 ): { debouncer: MessageDebouncer } {
+  const userTurnLock = new PerUserTurnLock();
   const debouncer = new MessageDebouncer(options.debounceWindowMs, async (batch) => {
-    await processDebouncedBatch(batch, options);
+    await userTurnLock.runExclusive(batch.phoneNumber, async () => {
+      await processDebouncedBatch(batch, options);
+    });
   });
 
   // Capturar rawBody para verificación criptográfica HMAC-SHA256
