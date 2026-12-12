@@ -184,6 +184,9 @@
                     ? `<button class="btn btn-danger btn-xs" data-action="BLOCK_RED" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">Bloquear Rojo</button>`
                     : `<button class="btn btn-outline btn-xs" data-action="UNBLOCK" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">Desbloquear</button>`
                 }
+                <button class="btn btn-danger btn-xs" data-action="DELETE_USER" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}" title="Eliminar permanentemente de la base de datos">
+                  🗑 Eliminar
+                </button>
               </div>
             </td>
           </tr>
@@ -206,6 +209,35 @@
     const userId = btn.getAttribute('data-id');
     const action = btn.getAttribute('data-action');
     const name = btn.getAttribute('data-name') || 'este usuario';
+
+    if (action === 'DELETE_USER') {
+      if (
+        !confirm(
+          `¿ELIMINAR PERMANENTEMENTE a ${name} de la base de datos?\n\nSe borrará su usuario, ficha biológica, historial de chat y etiquetas de laboratorio. Esta acción no se puede deshacer.`
+        )
+      ) {
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+          method: 'DELETE',
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback(data.error || 'No se pudo eliminar el usuario.', true);
+        } else {
+          showFeedback(`Usuario ${name} eliminado permanentemente de la base de datos.`, false);
+          await refreshAll();
+        }
+      } catch {
+        showFeedback('Error de red al eliminar el usuario.', true);
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
 
     let body = null;
     if (action === 'ACTIVATE_PLAN') {

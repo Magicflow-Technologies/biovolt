@@ -96,8 +96,9 @@ export interface AdminStore {
   listUsersWithProfiles(): Promise<AdminUserRow[]>;
   getUserById(userId: string): Promise<UserRecord | null>;
   updateUserFields(userId: string, fields: Partial<UserRecord>): Promise<UserRecord>;
+  deleteUserById(userId: string): Promise<void>;
   getOverviewMetrics(): Promise<Omit<AdminOverviewData, 'counts'>>;
-  logAdminAction(targetUserId: string, action: string, details: Record<string, unknown>): Promise<void>;
+  logAdminAction(targetUserId: string | null, action: string, details: Record<string, unknown>): Promise<void>;
 }
 
 export class SupabaseAdminStore implements AdminStore {
@@ -182,6 +183,11 @@ export class SupabaseAdminStore implements AdminStore {
     return data as UserRecord;
   }
 
+  async deleteUserById(userId: string): Promise<void> {
+    const { error } = await this.supabase.from('users').delete().eq('id', userId);
+    if (error) throw new Error(`Error eliminando usuario: ${error.message}`);
+  }
+
   async getOverviewMetrics(): Promise<Omit<AdminOverviewData, 'counts'>> {
     const [auditsRes, escRes, sugRes] = await Promise.all([
       this.supabase
@@ -240,7 +246,7 @@ export class SupabaseAdminStore implements AdminStore {
   }
 
   async logAdminAction(
-    targetUserId: string,
+    targetUserId: string | null,
     action: string,
     details: Record<string, unknown>
   ): Promise<void> {
@@ -547,5 +553,23 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
       user: updated,
       whatsappNotified,
     });
+  });
+
+  app.delete('/api/admin/users/:id', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+
+    const params = req.params as { id: string };
+    const existing = await options.store.getUserById(params.id);
+    if (!existing) {
+      return reply.code(404).send({ error: 'Usuario no encontrado.' });
+    }
+
+    await options.store.deleteUserById(existing.id);
+    await options.store.logAdminAction(null, 'DELETE_USER', {
+      deletedUserId: existing.id,
+      previousStatus: existing.status,
+    });
+
+    return reply.code(200).send({ ok: true, deletedId: existing.id });
   });
 }

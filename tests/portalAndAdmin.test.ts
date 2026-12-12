@@ -196,6 +196,7 @@ describe('Portal de Usuario (/app) + Panel de Administración (/admin)', () => {
 
     const auditActions: string[] = [];
     const sentWa: string[] = [];
+    const deletedIds: string[] = [];
 
     const adminStore: AdminStore = {
       async listUsersWithProfiles(): Promise<AdminUserRow[]> {
@@ -216,9 +217,10 @@ describe('Portal de Usuario (/app) + Panel de Administración (/admin)', () => {
             baselineConditions: ['gastritis'],
             confirmedLabFlags: [],
           },
-        ];
+        ].filter((row) => !deletedIds.includes(row.user.id));
       },
       async getUserById(id) {
+        if (deletedIds.includes(id)) return null;
         if (id === leadUser.id) return leadUser;
         if (id === overQuotaUser.id) return overQuotaUser;
         return null;
@@ -229,6 +231,9 @@ describe('Portal de Usuario (/app) + Panel de Administración (/admin)', () => {
           return leadUser;
         }
         return { ...overQuotaUser, ...fields };
+      },
+      async deleteUserById(id) {
+        deletedIds.push(id);
       },
       async getOverviewMetrics() {
         return {
@@ -320,6 +325,16 @@ describe('Portal de Usuario (/app) + Panel de Administración (/admin)', () => {
     expect(blockRes.statusCode).toBe(200);
     expect(leadUser.status).toBe('BLOQUEADO_ROJO');
     expect(leadUser.traffic_light).toBe('ROJO');
+
+    // 6. Eliminar permanentemente de la BD
+    const delRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/admin/users/${leadUser.id}`,
+      headers: { cookie: adminCookie },
+    });
+    expect(delRes.statusCode).toBe(200);
+    expect(deletedIds).toContain(leadUser.id);
+    expect(auditActions).toContain('DELETE_USER');
 
     await app.close();
   });
