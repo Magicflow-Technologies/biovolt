@@ -418,6 +418,85 @@ h2 {
   font-size: 0.95rem;
 }
 
+/* BASE CIENTÍFICA */
+.section-science {
+  background: var(--bg);
+}
+
+.science-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.science-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 26px rgba(15, 143, 168, 0.06);
+}
+
+.science-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.journal-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--pastel-cyan), var(--pastel-mint));
+  color: var(--navy);
+}
+
+.study-sample {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.science-card h3 {
+  margin: 0 0 10px;
+  font-size: 1.06rem;
+  color: var(--navy);
+  line-height: 1.3;
+}
+
+.science-finding {
+  margin: 0 0 14px;
+  font-size: 0.9rem;
+  color: var(--muted);
+  flex: 1;
+}
+
+.science-apply {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-mint);
+  border: 1px solid #c9efde;
+  font-size: 0.85rem;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.science-disclaimer {
+  margin: 26px auto 0;
+  max-width: 920px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
 /* PRICING */
 .pricing-grid {
   display: grid;
@@ -768,6 +847,7 @@ h2 {
 @media (max-width: 900px) {
   .hero-grid,
   .cards-3,
+  .science-grid,
   .pricing-grid,
   .register-wrapper {
     grid-template-columns: 1fr;
