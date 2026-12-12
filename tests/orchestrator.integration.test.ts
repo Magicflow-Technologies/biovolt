@@ -298,4 +298,145 @@ describe('Integración End-to-End del AgentOrchestrator', () => {
     expect(stack.getUser().traffic_light).toBe('ROJO');
     expect(stack.getUser().status).toBe('BLOQUEADO_ROJO');
   });
+
+  it('filtro Web primero: bloquea no registrados con pasos y precios (0 tokens DeepSeek) y sin crear fila en BD', async () => {
+    const loader = new SkillLoader(path.resolve(process.cwd(), 'agent'));
+    await loader.loadAll();
+
+    const stack = createMockStack();
+    let llmCalled = false;
+    let createCalled = false;
+
+    const unregisteredUserRepo: UserRepository = {
+      ...stack.userRepo,
+      async findByPhone() {
+        return null;
+      },
+      async findOrCreateByPhone(phone, name) {
+        createCalled = true;
+        return stack.userRepo.findOrCreateByPhone(phone, name);
+      },
+    };
+
+    const mockLlm: ConversationalLlmClient = {
+      async classifyJson() {
+        llmCalled = true;
+        return '{}';
+      },
+      async generateReply() {
+        llmCalled = true;
+        return {
+          content: 'no debería ejecutarse',
+          usage: { promptTokens: 100, cachedPromptTokens: 0, completionTokens: 10, latencyMs: 10 },
+        };
+      },
+    };
+
+    const orchestrator = new AgentOrchestrator({
+      skillLoader: loader,
+      llmClient: mockLlm,
+      userRepo: unregisteredUserRepo,
+      profileRepo: stack.profileRepo,
+      labFlagRepo: stack.labFlagRepo,
+      conversationRepo: stack.conversationRepo,
+      ephemeralLabProcessor: new EphemeralLabProcessor(
+        { async extractTextFromBuffer() { return ''; } },
+        mockLlm
+      ),
+      config: {
+        monthlyQuotaPlanBasico: 300,
+        monthlyQuotaPlanFamiliar: 300,
+        leadMaxMessages: 5,
+        conversationHistoryLimit: 12,
+        requireWebRegistration: true,
+        webRegistrationUrl: 'https://biovolt.dashbportal.com/registro',
+        planBasicoPriceLabel: 'S/ 30 al mes (~$9 USD)',
+        planFamiliarPriceLabel: 'Plan Familiar (hasta 3 números independientes)',
+      },
+    });
+
+    // 1. Saludo normal de no registrado → pasos + precios + link, 0 tokens
+    const res = await orchestrator.handleTurn({
+      phoneNumber: '51941523331',
+      fullName: 'Maycol',
+      messageText: 'Hola, quiero información',
+      waMessageId: 'wa-unreg-1',
+    });
+
+    expect(llmCalled).toBe(false);
+    expect(createCalled).toBe(false);
+    expect(res.unregisteredBlocked).toBe(true);
+    expect(res.promptTokens).toBe(0);
+    expect(res.replyText).toContain('Maycol');
+    expect(res.replyText).toContain('https://biovolt.dashbportal.com/registro');
+    expect(res.replyText).toContain('S/ 30 al mes');
+    expect(res.replyText).toContain('Plan Familiar');
+
+    // 2. Emergencia médica de no registrado → deriva a urgencias SIN mostrar precios
+    const emergency = await orchestrator.handleTurn({
+      phoneNumber: '51941523331',
+      fullName: 'Maycol',
+      messageText: 'Tengo dolor de pecho fuerte y no puedo respirar',
+      waMessageId: 'wa-unreg-emerg-1',
+    });
+
+    expect(llmCalled).toBe(false);
+    expect(emergency.urgency).toBe('RED_FLAG');
+    expect(emergency.replyText).toContain('SAMU 106');
+    expect(emergency.replyText).not.toContain('S/ 30');
+  });
+
+  it('usuario en estado PAUSADO recibe mensaje automático de reactivación con 0 tokens', async () => {
+    const loader = new SkillLoader(path.resolve(process.cwd(), 'agent'));
+    await loader.loadAll();
+
+    const stack = createMockStack({ status: 'PAUSADO' });
+    let llmCalled = false;
+
+    const mockLlm: ConversationalLlmClient = {
+      async classifyJson() {
+        llmCalled = true;
+        return '{}';
+      },
+      async generateReply() {
+        llmCalled = true;
+        return {
+          content: '',
+          usage: { promptTokens: 100, cachedPromptTokens: 0, completionTokens: 10, latencyMs: 10 },
+        };
+      },
+    };
+
+    const orchestrator = new AgentOrchestrator({
+      skillLoader: loader,
+      llmClient: mockLlm,
+      userRepo: stack.userRepo,
+      profileRepo: stack.profileRepo,
+      labFlagRepo: stack.labFlagRepo,
+      conversationRepo: stack.conversationRepo,
+      ephemeralLabProcessor: new EphemeralLabProcessor(
+        { async extractTextFromBuffer() { return ''; } },
+        mockLlm
+      ),
+      config: {
+        monthlyQuotaPlanBasico: 300,
+        monthlyQuotaPlanFamiliar: 300,
+        leadMaxMessages: 5,
+        conversationHistoryLimit: 12,
+        requireWebRegistration: true,
+        webRegistrationUrl: 'https://biovolt.dashbportal.com/registro',
+      },
+    });
+
+    const res = await orchestrator.handleTurn({
+      phoneNumber: '51900000001',
+      messageText: 'Hola, qué puedo cenar hoy?',
+      waMessageId: 'wa-paused-1',
+    });
+
+    expect(llmCalled).toBe(false);
+    expect(res.quotaExceeded).toBe(true);
+    expect(res.replyText).toContain('pausado');
+    expect(res.replyText).toContain('https://biovolt.dashbportal.com/registro');
+  });
 });

@@ -32,11 +32,23 @@ const envSchema = z.object({
   EVOLUTION_INSTANCE_NAME: z.string().optional().default(''),
   EVOLUTION_WEBHOOK_SECRET: z.string().optional().default(''),
 
+  // Reglas operativas
   DEBOUNCE_WINDOW_MS: z.coerce.number().int().min(0).max(15000).default(4000),
   MONTHLY_QUOTA_PLAN_BASICO: z.coerce.number().int().positive().default(300),
   MONTHLY_QUOTA_PLAN_FAMILIAR: z.coerce.number().int().positive().default(300),
   LEAD_MAX_MESSAGES: z.coerce.number().int().positive().default(5),
   CONVERSATION_HISTORY_LIMIT: z.coerce.number().int().min(2).max(20).default(12),
+
+  // Filtro de registro previo en Web (0 tokens para no registrados)
+  REQUIRE_WEB_REGISTRATION: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  WEB_REGISTRATION_URL: z.string().url().default('https://biovolt.dashbportal.com/registro'),
+  PLAN_BASICO_PRICE_LABEL: z.string().default('S/ 30 al mes (~$9 USD)'),
+  PLAN_FAMILIAR_PRICE_LABEL: z
+    .string()
+    .default('Plan Familiar (hasta 3 números independientes)'),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

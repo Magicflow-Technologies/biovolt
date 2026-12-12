@@ -59,6 +59,10 @@ async function bootstrap(): Promise<void> {
       monthlyQuotaPlanFamiliar: env.MONTHLY_QUOTA_PLAN_FAMILIAR,
       leadMaxMessages: env.LEAD_MAX_MESSAGES,
       conversationHistoryLimit: env.CONVERSATION_HISTORY_LIMIT,
+      requireWebRegistration: env.REQUIRE_WEB_REGISTRATION,
+      webRegistrationUrl: env.WEB_REGISTRATION_URL,
+      planBasicoPriceLabel: env.PLAN_BASICO_PRICE_LABEL,
+      planFamiliarPriceLabel: env.PLAN_FAMILIAR_PRICE_LABEL,
     },
   });
 

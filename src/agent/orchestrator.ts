@@ -21,6 +21,7 @@ import {
 import { validateAndSanitizeWhiteLabel } from './guardrails/whiteLabelValidator.js';
 import type { SkillLoader } from './loader/skillLoader.js';
 import { buildContextCachedMessages } from './promptBuilder/contextCacheBuilder.js';
+import { detectEmergencyRedFlag } from './router/deterministicOverrides.js';
 import { SkillRouter } from './router/semanticRouter.js';
 
 export interface TurnInput {
@@ -48,6 +49,7 @@ export interface TurnOutput {
   guardrailsTriggered: string[];
   whiteLabelSanitized: boolean;
   quotaExceeded: boolean;
+  unregisteredBlocked?: boolean;
   cachedPromptTokens: number;
   promptTokens: number;
 }
@@ -65,7 +67,52 @@ export interface OrchestratorDependencies {
     monthlyQuotaPlanFamiliar: number;
     leadMaxMessages: number;
     conversationHistoryLimit: number;
+    requireWebRegistration?: boolean;
+    webRegistrationUrl?: string;
+    planBasicoPriceLabel?: string;
+    planFamiliarPriceLabel?: string;
   };
+}
+
+function buildUnregisteredWelcomeMessage(options: {
+  fullName?: string;
+  webRegistrationUrl: string;
+  planBasicoPriceLabel: string;
+  planFamiliarPriceLabel: string;
+}): string {
+  const greeting = options.fullName ? `¡Hola, ${options.fullName}!` : '¡Hola!';
+  return [
+    `${greeting} Qué gusto saludarte. 👋`,
+    'Soy tu acompañante diario de nutrición y hábitos biológicos por WhatsApp. Por seguridad (para conocer tu punto de partida y no cruzar datos), primero necesitamos que completes tu registro inicial en nuestra web.',
+    `*¿Cómo empezar en 3 pasos?*`,
+    `1️⃣ Ingresa aquí y completa tu filtro inicial (2 min): ${options.webRegistrationUrl}`,
+    '2️⃣ Revisa tu resultado del semáforo de seguridad y elige tu plan.',
+    '3️⃣ Vuelve a escribirme por este mismo WhatsApp y arrancamos tu acompañamiento.',
+    '*Planes disponibles:*',
+    `• *Plan Básico:* ${options.planBasicoPriceLabel} — acompañamiento diario 24/7 por WhatsApp, ficha biológica personalizada, guía de comidas peruanas y seguimiento de avances.`,
+    `• *${options.planFamiliarPriceLabel}* — cuentas separadas para acompañar a tu familia sin mezclar historiales.`,
+  ].join('\n\n');
+}
+
+function buildEmergencyNoSalesMessage(fullName?: string): string {
+  const prefix = fullName ? `${fullName}, por` : 'Por';
+  return [
+    `${prefix} lo que describes, esto requiere atención médica presencial inmediata y no un consejo de alimentación ni hábitos.`,
+    'Por favor, acude sin demora a *urgencias* o llama a las líneas de emergencia locales (en Perú: *SAMU 106*, *Bomberos 116*, o en crisis emocional *Línea 113 opción 5 del MINSA*).',
+  ].join('\n\n');
+}
+
+function buildPausedAccountMessage(options: {
+  fullName?: string;
+  webRegistrationUrl: string;
+  planBasicoPriceLabel: string;
+}): string {
+  const greeting = options.fullName ? `¡Hola, ${options.fullName}!` : '¡Hola!';
+  return [
+    `${greeting} Tu acompañamiento se encuentra actualmente *pausado*.`,
+    `Para retomar tu ficha biológica y seguimiento diario (*Plan Básico: ${options.planBasicoPriceLabel}*), reactiva tu acceso aquí: ${options.webRegistrationUrl}`,
+    'Apenas esté activo, escríbeme por aquí y continuamos exactamente donde lo dejamos.',
+  ].join('\n\n');
 }
 
 export class AgentOrchestrator {
@@ -98,8 +145,99 @@ export class AgentOrchestrator {
       }
     }
 
-    // 1. Cargar usuario, ficha biológica y lab flags confirmados
-    let user = await this.deps.userRepo.findOrCreateByPhone(input.phoneNumber, input.fullName);
+    // 1. Filtro "Web primero" para números NO registrados (0 tokens DeepSeek)
+    const requireWebRegistration = this.deps.config.requireWebRegistration ?? false;
+    const webRegistrationUrl =
+      this.deps.config.webRegistrationUrl ?? 'https://biovolt.dashbportal.com/registro';
+    const planBasicoPriceLabel =
+      this.deps.config.planBasicoPriceLabel ?? 'S/ 30 al mes (~$9 USD)';
+    const planFamiliarPriceLabel =
+      this.deps.config.planFamiliarPriceLabel ??
+      'Plan Familiar (hasta 3 números independientes)';
+
+    let user = await this.deps.userRepo.findByPhone(input.phoneNumber);
+
+    if (!user && requireWebRegistration) {
+      // Zero-Retention: si llegó buffer clínico de un no registrado, purgarlo de inmediato
+      if (input.clinicalMediaBuffer) {
+        input.clinicalMediaBuffer.buffer.fill(0);
+      }
+
+      // Excepción ética/clínica: ante urgencia médica o crisis aguda, derivar SIN vender
+      if (detectEmergencyRedFlag(input.messageText)) {
+        return {
+          replyText: buildEmergencyNoSalesMessage(input.fullName),
+          loadedPrimarySkills: ['08-escalamiento-y-examenes'],
+          loadedSecondarySkills: [],
+          urgency: 'RED_FLAG',
+          guardrailsTriggered: [],
+          whiteLabelSanitized: false,
+          quotaExceeded: false,
+          unregisteredBlocked: true,
+          cachedPromptTokens: 0,
+          promptTokens: 0,
+        };
+      }
+
+      return {
+        replyText: buildUnregisteredWelcomeMessage({
+          fullName: input.fullName,
+          webRegistrationUrl,
+          planBasicoPriceLabel,
+          planFamiliarPriceLabel,
+        }),
+        loadedPrimarySkills: [],
+        loadedSecondarySkills: [],
+        urgency: 'LOW',
+        guardrailsTriggered: [],
+        whiteLabelSanitized: false,
+        quotaExceeded: false,
+        unregisteredBlocked: true,
+        cachedPromptTokens: 0,
+        promptTokens: 0,
+      };
+    }
+
+    if (!user) {
+      user = await this.deps.userRepo.findOrCreateByPhone(input.phoneNumber, input.fullName);
+    }
+
+    // 1B. Usuario con cuenta PAUSADA (salvo emergencia médica aguda)
+    if (user.status === 'PAUSADO') {
+      if (input.clinicalMediaBuffer) {
+        input.clinicalMediaBuffer.buffer.fill(0);
+      }
+      if (detectEmergencyRedFlag(input.messageText)) {
+        return {
+          replyText: buildEmergencyNoSalesMessage(user.full_name ?? input.fullName),
+          loadedPrimarySkills: ['08-escalamiento-y-examenes'],
+          loadedSecondarySkills: [],
+          urgency: 'RED_FLAG',
+          guardrailsTriggered: [],
+          whiteLabelSanitized: false,
+          quotaExceeded: false,
+          cachedPromptTokens: 0,
+          promptTokens: 0,
+        };
+      }
+      return {
+        replyText: buildPausedAccountMessage({
+          fullName: user.full_name ?? input.fullName ?? undefined,
+          webRegistrationUrl,
+          planBasicoPriceLabel,
+        }),
+        loadedPrimarySkills: [],
+        loadedSecondarySkills: [],
+        urgency: 'LOW',
+        guardrailsTriggered: [],
+        whiteLabelSanitized: false,
+        quotaExceeded: true,
+        cachedPromptTokens: 0,
+        promptTokens: 0,
+      };
+    }
+
+    // 1C. Cargar ficha biológica y lab flags confirmados
     let profile = await this.deps.profileRepo.getOrCreateByUserId(user.id);
     let labFlags = await this.deps.labFlagRepo.getConfirmedFlagsByUserId(user.id);
 
