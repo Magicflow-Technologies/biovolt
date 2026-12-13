@@ -36,11 +36,20 @@ export class WhisperMemoryVoiceTranscriber implements VoiceTranscriber {
       const { buffer, mimeType } = await fetcher.downloadToMemoryBuffer(mediaIdOrUrl);
       audioBuffer = buffer;
 
-      const extension = mimeType.includes('mpeg') ? 'mp3' : 'ogg';
+      const cleanMime = mimeType.split(';')[0]?.trim().toLowerCase() || 'audio/ogg';
+      const extension = cleanMime.includes('mpeg')
+        ? 'mp3'
+        : cleanMime.includes('mp4') || cleanMime.includes('m4a')
+          ? 'm4a'
+          : cleanMime.includes('wav')
+            ? 'wav'
+            : cleanMime.includes('webm')
+              ? 'webm'
+              : 'ogg';
       const arrayBuf = new ArrayBuffer(buffer.byteLength);
       audioBytes = new Uint8Array(arrayBuf);
       audioBytes.set(buffer);
-      const file = new File([audioBytes], `voice-note.${extension}`, { type: mimeType });
+      const file = new File([audioBytes], `voice-note.${extension}`, { type: cleanMime });
 
       const transcription = await this.client.audio.transcriptions.create({
         model: this.model,
