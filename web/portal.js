@@ -105,6 +105,30 @@
     ].filter(Boolean);
     document.getElementById('profileSummary').textContent = profileBits.join(' · ');
 
+    const bodyMetricsEl = document.getElementById('bodyMetricsTags');
+    const metricBadges = [];
+    if (data.profile.weightKg) {
+      metricBadges.push(`<span class="tag tag-mint">Peso aprox.: ${escapeHtml(data.profile.weightKg)} kg</span>`);
+    }
+    if (data.profile.waistReference) {
+      metricBadges.push(`<span class="tag tag-mint">Cintura: ${escapeHtml(data.profile.waistReference)}</span>`);
+    }
+    if (data.profile.dietIntensity) {
+      metricBadges.push(`<span class="tag">Nivel: ${escapeHtml(data.profile.dietIntensity)}</span>`);
+    }
+    if (data.profile.workRoutine) {
+      metricBadges.push(`<span class="tag">Rutina: ${escapeHtml(data.profile.workRoutine.replace(/_/g, ' '))}</span>`);
+    }
+    bodyMetricsEl.innerHTML =
+      metricBadges.length > 0
+        ? metricBadges.join('')
+        : '<span class="tag">Completa tu Día 1 en WhatsApp para ver tu peso, cintura y nivel aquí</span>';
+
+    const threadEl = document.getElementById('threadSummaryText');
+    threadEl.textContent =
+      data.profile.conversationSummary ||
+      'Apenas empieces a armar tus comidas o avances en WhatsApp, aquí verás en qué nos quedamos para nunca perder el hilo.';
+
     const condEl = document.getElementById('conditionsTags');
     condEl.innerHTML =
       data.profile.baselineConditions.length > 0

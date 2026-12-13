@@ -39,6 +39,10 @@ function createInMemoryRepos() {
       };
       return { ...profile };
     },
+    async updateMetricsAndMemory(_userId, patch) {
+      profile = { ...profile, ...patch };
+      return { ...profile };
+    },
   };
 
   const labFlagRepo: LabFlagRepository = {

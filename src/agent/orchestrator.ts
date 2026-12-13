@@ -20,6 +20,7 @@ import {
 } from './guardrails/rf05Manager.js';
 import { validateAndSanitizeWhiteLabel } from './guardrails/whiteLabelValidator.js';
 import type { SkillLoader } from './loader/skillLoader.js';
+import { extractTurnMemoryUpdate } from './memory/turnMemoryExtractor.js';
 import { buildContextCachedMessages } from './promptBuilder/contextCacheBuilder.js';
 import { detectEmergencyRedFlag } from './router/deterministicOverrides.js';
 import { SkillRouter } from './router/semanticRouter.js';
@@ -466,6 +467,25 @@ export class AgentOrchestrator {
       latency_ms: llmReply.usage.latencyMs,
       white_label_sanitized: !whiteLabel.valid,
     });
+
+    // 13. Actualizar métricas de progreso (peso, cintura, nivel) y resumen vivo del hilo (no bloqueante)
+    if (!isThirdParty && !hasClinicalMedia && user.status !== 'LEAD') {
+      try {
+        const memoryPatch = await extractTurnMemoryUpdate(this.deps.llmClient, {
+          profile,
+          userMessage: input.messageText,
+          assistantReply: finalReply,
+        });
+        const hasAnyUpdate = Object.values(memoryPatch).some(
+          (val) => val !== undefined && val !== null && val !== ''
+        );
+        if (hasAnyUpdate) {
+          await this.deps.profileRepo.updateMetricsAndMemory(user.id, memoryPatch);
+        }
+      } catch {
+        // Nunca interrumpir el envío de la respuesta al usuario por un fallo de memoria secundaria
+      }
+    }
 
     return {
       replyText: finalReply,

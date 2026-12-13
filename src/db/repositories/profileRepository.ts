@@ -1,5 +1,9 @@
 import type { AppSupabaseClient } from '../supabaseClient.js';
-import type { BiologicalProfileRecord, PendingProfileConfirmation } from '../types.js';
+import type {
+  BiologicalProfileRecord,
+  PendingProfileConfirmation,
+  ProfileMetricsAndMemoryPatch,
+} from '../types.js';
 
 export interface ProfileRepository {
   getOrCreateByUserId(userId: string): Promise<BiologicalProfileRecord>;
@@ -10,6 +14,10 @@ export interface ProfileRepository {
   appendConfirmedBaselineConditions(
     userId: string,
     newConditions: string[]
+  ): Promise<BiologicalProfileRecord>;
+  updateMetricsAndMemory(
+    userId: string,
+    patch: ProfileMetricsAndMemoryPatch
   ): Promise<BiologicalProfileRecord>;
 }
 
@@ -94,6 +102,77 @@ export class SupabaseProfileRepository implements ProfileRepository {
     if (error) {
       throw new Error(`Error guardando baseline_conditions confirmadas: ${error.message}`);
     }
+    return data as BiologicalProfileRecord;
+  }
+
+  async updateMetricsAndMemory(
+    userId: string,
+    patch: ProfileMetricsAndMemoryPatch
+  ): Promise<BiologicalProfileRecord> {
+    const updateFields: Record<string, unknown> = {};
+    if (patch.weight_kg !== undefined && patch.weight_kg !== null) {
+      updateFields.weight_kg = patch.weight_kg;
+    }
+    if (patch.waist_reference !== undefined && patch.waist_reference !== null && patch.waist_reference.trim()) {
+      updateFields.waist_reference = patch.waist_reference.trim();
+    }
+    if (patch.diet_intensity !== undefined && patch.diet_intensity !== null) {
+      updateFields.diet_intensity = patch.diet_intensity;
+    }
+    if (patch.work_routine !== undefined && patch.work_routine !== null) {
+      updateFields.work_routine = patch.work_routine;
+    }
+    if (patch.sleep_quality_score !== undefined && patch.sleep_quality_score !== null) {
+      updateFields.sleep_quality_score = patch.sleep_quality_score;
+    }
+    if (patch.wakes_up_3am !== undefined && patch.wakes_up_3am !== null) {
+      updateFields.wakes_up_3am = patch.wakes_up_3am;
+    }
+    if (patch.afternoon_energy_score !== undefined && patch.afternoon_energy_score !== null) {
+      updateFields.afternoon_energy_score = patch.afternoon_energy_score;
+    }
+    if (patch.conversation_summary !== undefined && patch.conversation_summary !== null && patch.conversation_summary.trim()) {
+      updateFields.conversation_summary = patch.conversation_summary.trim().slice(0, 800);
+    }
+
+    if (Object.keys(updateFields).length === 0) {
+      return this.getOrCreateByUserId(userId);
+    }
+
+    const { data, error } = await this.supabase
+      .from('biological_profiles')
+      .update(updateFields)
+      .eq('user_id', userId)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(`Error actualizando métricas/memoria de biological_profiles: ${error.message}`);
+    }
+
+    // Si hay alguna métrica física/de seguimiento nueva, guardar snapshot en user_metrics_history
+    const hasHistoryMetric =
+      updateFields.weight_kg !== undefined ||
+      updateFields.waist_reference !== undefined ||
+      updateFields.sleep_quality_score !== undefined ||
+      updateFields.wakes_up_3am !== undefined ||
+      updateFields.afternoon_energy_score !== undefined;
+
+    if (hasHistoryMetric) {
+      const { error: histErr } = await this.supabase.from('user_metrics_history').insert({
+        user_id: userId,
+        weight_kg: (updateFields.weight_kg as number | undefined) ?? null,
+        waist_reference: (updateFields.waist_reference as string | undefined) ?? null,
+        sleep_quality_score: (updateFields.sleep_quality_score as number | undefined) ?? null,
+        wakes_up_3am: (updateFields.wakes_up_3am as boolean | undefined) ?? null,
+        afternoon_energy_score: (updateFields.afternoon_energy_score as number | undefined) ?? null,
+      });
+      if (histErr) {
+        // No romper la actualización principal si falla el historial
+        console.error('Error guardando snapshot en user_metrics_history:', histErr.message);
+      }
+    }
+
     return data as BiologicalProfileRecord;
   }
 }

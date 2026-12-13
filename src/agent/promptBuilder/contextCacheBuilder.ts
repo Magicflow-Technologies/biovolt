@@ -61,6 +61,19 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
     `- Edad: ${input.profile.age ?? 'No registrada'}`,
     `- Sexo: ${input.profile.sex ?? 'No registrado'}`,
     `- Región Perú: ${input.profile.region_peru ?? 'No registrada'}`,
+    `- Peso aproximado: ${input.profile.weight_kg ? `${input.profile.weight_kg} kg` : 'No registrado aún'}`,
+    `- Referencia de cintura: ${input.profile.waist_reference ?? 'No registrada'}`,
+    `- Nivel de alimentación acordado: ${input.profile.diet_intensity ?? 'Pendiente de recomendar/elegir'}`,
+    `- Rutina laboral: ${input.profile.work_routine ?? 'No registrada aún'}`,
+    `- Sueño (1-5) / Despertar 3 a.m. / Energía 4 p.m. (1-5): ${
+      input.profile.sleep_quality_score ?? '?'
+    } / ${
+      input.profile.wakes_up_3am === true
+        ? 'Sí'
+        : input.profile.wakes_up_3am === false
+          ? 'No'
+          : '?'
+    } / ${input.profile.afternoon_energy_score ?? '?'}`,
     `- Condiciones confirmadas (baseline_conditions): ${
       input.profile.baseline_conditions.length > 0
         ? input.profile.baseline_conditions.join(', ')
@@ -77,6 +90,14 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
       input.labFlags.length > 0 ? input.labFlags.join(', ') : 'Ninguno'
     }`,
   ];
+
+  if (input.profile.conversation_summary) {
+    dynamicLines.push(
+      '',
+      '### MEMORIA DE LARGO PLAZO / HILO DE CONVERSACIÓN (RESUMEN DE DÍAS ANTERIORES)',
+      input.profile.conversation_summary
+    );
+  }
 
   if (input.profile.pending_profile_confirmations.length > 0) {
     const pendingSummary = input.profile.pending_profile_confirmations

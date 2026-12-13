@@ -104,6 +104,10 @@ function createMockStack(initialUser: Partial<UserRecord> = {}) {
       };
       return { ...profile };
     },
+    async updateMetricsAndMemory(_id, patch) {
+      profile = { ...profile, ...patch };
+      return { ...profile };
+    },
   };
 
   const labFlagRepo: LabFlagRepository = {

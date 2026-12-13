@@ -1,0 +1,127 @@
+import { z } from 'zod';
+import type {
+  BiologicalProfileRecord,
+  DietIntensity,
+  ProfileMetricsAndMemoryPatch,
+} from '../../db/types.js';
+import type { JsonClassifierClient } from '../router/semanticRouter.js';
+
+const memoryExtractionSchema = z.object({
+  weight_kg: z.number().gt(1).lt(350).nullable().optional(),
+  waist_reference: z.string().trim().max(80).nullable().optional(),
+  diet_intensity: z.enum(['ESTRICTO', 'MODERADO', 'LEVE']).nullable().optional(),
+  work_routine: z.enum(['OFICINA', 'CALLE_OBRA', 'MIXTO']).nullable().optional(),
+  sleep_quality_score: z.number().int().min(1).max(5).nullable().optional(),
+  wakes_up_3am: z.boolean().nullable().optional(),
+  afternoon_energy_score: z.number().int().min(1).max(5).nullable().optional(),
+  conversation_summary: z.string().trim().max(750).nullable().optional(),
+});
+
+const MEMORY_EXTRACTOR_SYSTEM_PROMPT = `Eres un extractor silencioso de memoria conversacional y métricas de seguimiento para un acompañante nutricional.
+Recibes el resumen previo, el mensaje del usuario y la respuesta del asistente.
+Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
+{
+  "weight_kg": number | null,
+  "waist_reference": string | null,
+  "diet_intensity": "ESTRICTO" | "MODERADO" | "LEVE" | null,
+  "work_routine": "OFICINA" | "CALLE_OBRA" | "MIXTO" | null,
+  "sleep_quality_score": 1..5 | null,
+  "wakes_up_3am": boolean | null,
+  "afternoon_energy_score": 1..5 | null,
+  "conversation_summary": string
+}
+
+REGLAS ESTRICTAS:
+1. Solo llena los campos de métricas si el USUARIO dio o confirmó ese dato en su mensaje actual (de lo contrario devuelve null).
+2. waist_reference acepta medidas aproximadas como "4 cuartas", "4.5 palmas", "talla 34", "94 cm".
+3. NUNCA incluyas diagnósticos médicos ni valores de laboratorio crudos en conversation_summary.
+4. En conversation_summary redacta un resumen acumulativo conciso (máx. 450 caracteres) integrando lo anterior + lo nuevo: nivel elegido, insumos pendientes, comidas de los próximos 2 días ya confirmadas (desayuno/almuerzo/cena) y exactamente en qué punto quedó el hilo para retomarlo mañana.`;
+
+/**
+ * Extractor determinista de respaldo (0 tokens): captura peso, cintura aproximada y nivel
+ * incluso si el clasificador JSON no devuelve esos campos o falla.
+ */
+export function extractDeterministicMetrics(userMessage: string): ProfileMetricsAndMemoryPatch {
+  const patch: ProfileMetricsAndMemoryPatch = {};
+  const text = userMessage.trim();
+
+  // Peso aproximado (ej. "84 kg", "unos 78.5 kilos", "peso 92")
+  const weightMatch =
+    text.match(/\b(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|kilos?|kilogramos?)\b/i) ??
+    text.match(/\bpeso\s+(?:aprox\.?\s*|unos?\s*|como\s+)?(\d{2,3}(?:[.,]\d{1,2})?)\b/i);
+  if (weightMatch?.[1]) {
+    const num = Number(weightMatch[1].replace(',', '.'));
+    if (Number.isFinite(num) && num >= 20 && num <= 300) {
+      patch.weight_kg = Math.round(num * 100) / 100;
+    }
+  }
+
+  // Referencia aproximada de cintura (cuartas, palmas, talla pantalón o cm)
+  const waistHandMatch = text.match(/\b(\d+(?:[.,]\d)?\s*(?:cuartas?|palmas?|manos?))\b/i);
+  const waistSizeMatch = text.match(/\b(talla\s+\d{2})\b/i);
+  const waistCmMatch = text.match(/\bcintura[^\d]{0,15}(\d{2,3}\s*cm)\b/i);
+  if (waistHandMatch?.[1]) {
+    patch.waist_reference = waistHandMatch[1].trim();
+  } else if (waistSizeMatch?.[1]) {
+    patch.waist_reference = waistSizeMatch[1].trim();
+  } else if (waistCmMatch?.[1]) {
+    patch.waist_reference = waistCmMatch[1].trim();
+  }
+
+  // Nivel de dieta confirmado por el usuario
+  const lower = text.toLowerCase();
+  let intensity: DietIntensity | null = null;
+  if (/\b(nivel\s+)?estrict[oa]\b/i.test(lower)) {
+    intensity = 'ESTRICTO';
+  } else if (/\b(nivel\s+)?moderad[oa]\b/i.test(lower)) {
+    intensity = 'MODERADO';
+  } else if (/\b(nivel\s+)?leve\b/i.test(lower)) {
+    intensity = 'LEVE';
+  }
+  if (intensity) {
+    patch.diet_intensity = intensity;
+  }
+
+  return patch;
+}
+
+export async function extractTurnMemoryUpdate(
+  llmClient: JsonClassifierClient,
+  input: {
+    profile: BiologicalProfileRecord;
+    userMessage: string;
+    assistantReply: string;
+  }
+): Promise<ProfileMetricsAndMemoryPatch> {
+  const deterministic = extractDeterministicMetrics(input.userMessage);
+
+  const payload = JSON.stringify({
+    previous_summary: input.profile.conversation_summary ?? '',
+    current_metrics: {
+      weight_kg: input.profile.weight_kg ?? null,
+      waist_reference: input.profile.waist_reference ?? null,
+      diet_intensity: input.profile.diet_intensity ?? null,
+      work_routine: input.profile.work_routine ?? null,
+    },
+    user_message: input.userMessage,
+    assistant_reply: input.assistantReply,
+  });
+
+  try {
+    const raw = await llmClient.classifyJson(MEMORY_EXTRACTOR_SYSTEM_PROMPT, payload);
+    const parsed = memoryExtractionSchema.parse(JSON.parse(raw));
+
+    return {
+      weight_kg: parsed.weight_kg ?? deterministic.weight_kg ?? undefined,
+      waist_reference: parsed.waist_reference ?? deterministic.waist_reference ?? undefined,
+      diet_intensity: parsed.diet_intensity ?? deterministic.diet_intensity ?? undefined,
+      work_routine: parsed.work_routine ?? undefined,
+      sleep_quality_score: parsed.sleep_quality_score ?? undefined,
+      wakes_up_3am: parsed.wakes_up_3am ?? undefined,
+      afternoon_energy_score: parsed.afternoon_energy_score ?? undefined,
+      conversation_summary: parsed.conversation_summary ?? undefined,
+    };
+  } catch {
+    return deterministic;
+  }
+}
