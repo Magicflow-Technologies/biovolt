@@ -24,6 +24,8 @@ import {
   registerWebRoutes,
   SupabaseWebRegistrationPersistence,
 } from './web/registerRoute.js';
+import { HttpMercadoPagoGateway } from './payments/mercadoPago.js';
+import { registerPaymentRoutes, SupabasePaymentStore } from './payments/paymentRoutes.js';
 
 async function bootstrap(): Promise<void> {
   const env = getEnv();
@@ -149,6 +151,16 @@ async function bootstrap(): Promise<void> {
     monthlyQuotaPlanBasico: env.MONTHLY_QUOTA_PLAN_BASICO,
     monthlyQuotaPlanFamiliar: env.MONTHLY_QUOTA_PLAN_FAMILIAR,
     leadMaxMessages: env.LEAD_MAX_MESSAGES,
+  });
+
+  // 8. Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)
+  registerPaymentRoutes(app, {
+    gateway: new HttpMercadoPagoGateway(env.MP_ACCESS_TOKEN),
+    store: new SupabasePaymentStore(supabase),
+    whatsappProvider: provider,
+    sessionSecret: env.SESSION_SECRET,
+    appPublicUrl: env.APP_PUBLIC_URL,
+    webhookSecret: env.MP_WEBHOOK_SECRET,
   });
 
   const shutdown = async () => {

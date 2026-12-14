@@ -269,6 +269,8 @@
 
         <!-- DASHBOARD PERSONAL -->
         <section id="dashboardView" hidden>
+          <div id="paymentBanner" class="alert" hidden></div>
+
           <div class="dash-header">
             <div>
               <span id="trafficBadge" class="traffic-badge"></span>
@@ -334,6 +336,50 @@
               <div id="topicsList" class="tag-list"></div>
             </article>
           </div>
+
+          <section id="billingSection" class="panel-card" style="margin-bottom: 28px" hidden>
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 16px">
+              <div>
+                <span class="eyebrow" style="margin-bottom: 4px">Mercado Pago Perú · Yape · Tarjetas</span>
+                <h3 style="margin: 0">Activar o renovar tu plan BioVolt</h3>
+              </div>
+              <span style="font-size: 0.85rem; color: var(--muted)">Activación automática al aprobarse tu pago</span>
+            </div>
+            <div id="billingError" class="alert alert-error" hidden></div>
+            <div class="pricing-grid pricing-grid-3" style="max-width: 100%">
+              <article class="price-card" style="padding: 20px">
+                <div class="price-kicker">1 número · 30 días</div>
+                <h4 style="margin: 0 0 6px; font-size: 1.08rem">Básico Mensual</h4>
+                <div class="price-amount" style="font-size: 1.5rem"><strong>S/ 30</strong><span class="price-unit">/ mes (~$9 USD)</span></div>
+                <p class="price-desc" style="margin-bottom: 14px">Entrada sin compromiso.</p>
+                <button type="button" class="btn btn-outline btn-block mp-pay-btn" data-plan="BASICO_MENSUAL">
+                  Pagar S/ 30 con Mercado Pago
+                </button>
+              </article>
+
+              <article class="price-card price-featured" style="padding: 20px; transform: none">
+                <div class="price-badge">⭐ Recomendado · Ahorra 17 %</div>
+                <div class="price-kicker">1 número · 90 días</div>
+                <h4 style="margin: 0 0 6px; font-size: 1.08rem">Básico Trimestral</h4>
+                <div class="price-amount" style="font-size: 1.5rem"><strong>S/ 75</strong><span class="price-unit">/ 3 meses (~$22 USD)</span></div>
+                <p class="price-desc" style="margin-bottom: 14px">S/ 25/mes · Ahorras S/ 15.</p>
+                <button type="button" class="btn btn-primary btn-block mp-pay-btn" data-plan="BASICO_TRIMESTRAL">
+                  Pagar S/ 75 con Mercado Pago
+                </button>
+              </article>
+
+              <article class="price-card" style="padding: 20px">
+                <div class="price-badge price-badge-soft">Ahorra 23 %</div>
+                <div class="price-kicker">3 números · 30 días</div>
+                <h4 style="margin: 0 0 6px; font-size: 1.08rem">Familiar Mensual</h4>
+                <div class="price-amount" style="font-size: 1.5rem"><strong>S/ 69</strong><span class="price-unit">/ mes (~$19 USD)</span></div>
+                <p class="price-desc" style="margin-bottom: 14px">Solo S/ 23 por persona.</p>
+                <button type="button" class="btn btn-outline btn-block mp-pay-btn" data-plan="FAMILIAR_MENSUAL">
+                  Pagar S/ 69 con Mercado Pago
+                </button>
+              </article>
+            </div>
+          </section>
 
           <section>
             <div style="margin-bottom: 18px">

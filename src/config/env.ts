@@ -49,13 +49,18 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
   WEB_REGISTRATION_URL: z.string().url().default('https://biovolt.dashbportal.com/registro'),
-  PAYMENT_LINK_URL: z.string().url().default('https://biovolt.dashbportal.com/#planes'),
+  PAYMENT_LINK_URL: z.string().url().default('https://biovolt.dashbportal.com/app'),
+  APP_PUBLIC_URL: z.string().url().default('https://biovolt.dashbportal.com'),
   WHATSAPP_BOT_NUMBER: z.string().default('51954750523'),
   SUPPORT_WHATSAPP_NUMBER: z.string().default('51941523331'),
-  PLAN_BASICO_PRICE_LABEL: z.string().default('S/ 30 al mes (~$9 USD)'),
+  PLAN_BASICO_PRICE_LABEL: z.string().default('S/ 30 / mes (~$9 USD)'),
   PLAN_FAMILIAR_PRICE_LABEL: z
     .string()
-    .default('Plan Familiar (hasta 3 números independientes)'),
+    .default('S/ 69 / mes (hasta 3 números · S/ 23 c/u)'),
+
+  // Mercado Pago Checkout Pro (Perú - PEN)
+  MP_ACCESS_TOKEN: z.string().optional().default(''),
+  MP_WEBHOOK_SECRET: z.string().optional().default(''),
 
   // Portal de usuario (/app) y Panel de Administración (/admin)
   ADMIN_PASSWORD: z.string().min(6).default('biovolt-admin-change-me'),

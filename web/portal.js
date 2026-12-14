@@ -7,6 +7,33 @@
   const loginBtn = document.getElementById('loginBtn');
   const authMsg = document.getElementById('authMsg');
   const forgotSupportLink = document.getElementById('forgotSupportLink');
+  const billingSection = document.getElementById('billingSection');
+  const billingError = document.getElementById('billingError');
+  const paymentBanner = document.getElementById('paymentBanner');
+
+  // Mostrar aviso al regresar desde Mercado Pago Checkout Pro
+  const urlParams = new URLSearchParams(window.location.search);
+  const paymentState = urlParams.get('payment');
+  if (paymentState && paymentBanner) {
+    if (paymentState === 'success') {
+      paymentBanner.textContent =
+        '¡Pago aprobado con Mercado Pago! Tu plan se está activando automáticamente (si aún no se refleja, recarga en unos segundos).';
+      paymentBanner.style.background = 'var(--green-bg)';
+      paymentBanner.style.color = 'var(--green-ink)';
+      paymentBanner.hidden = false;
+    } else if (paymentState === 'pending') {
+      paymentBanner.textContent =
+        'Tu pago está en proceso de confirmación en Mercado Pago. Apenas se apruebe, activaremos tu plan y te avisaremos por WhatsApp.';
+      paymentBanner.style.background = 'var(--amber-bg)';
+      paymentBanner.style.color = 'var(--amber-ink)';
+      paymentBanner.hidden = false;
+    } else if (paymentState === 'failure') {
+      paymentBanner.textContent =
+        'El pago no pudo completarse en Mercado Pago. Puedes volver a intentarlo con Yape u otra tarjeta cuando desees.';
+      paymentBanner.className = 'alert alert-error';
+      paymentBanner.hidden = false;
+    }
+  }
 
   // Cargar número de soporte dinámico desde el servidor
   fetch('/api/portal/support-info')
@@ -173,7 +200,52 @@
         `
       )
       .join('');
+
+    // Mostrar botones de pago Mercado Pago solo a perfiles aptos (jamás en Semáforo ROJO)
+    if (billingSection) {
+      billingSection.hidden = data.user.trafficLight === 'ROJO';
+    }
   }
+
+  // Botones de checkout Mercado Pago en /app
+  document.addEventListener('click', async (event) => {
+    const btn = event.target.closest('button.mp-pay-btn');
+    if (!btn) return;
+    const planCode = btn.getAttribute('data-plan');
+    if (!planCode) return;
+
+    if (billingError) billingError.hidden = true;
+    const originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Generando enlace seguro…';
+
+    try {
+      const res = await fetch('/api/payments/create-checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planCode }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.checkoutUrl) {
+        if (billingError) {
+          billingError.textContent =
+            data.error || 'No se pudo generar el enlace de Mercado Pago en este momento.';
+          billingError.hidden = false;
+        }
+        btn.disabled = false;
+        btn.textContent = originalText;
+        return;
+      }
+      window.location.href = data.checkoutUrl;
+    } catch {
+      if (billingError) {
+        billingError.textContent = 'Error de conexión al generar el pago. Intenta nuevamente.';
+        billingError.hidden = false;
+      }
+      btn.disabled = false;
+      btn.textContent = originalText;
+    }
+  });
 
   async function loadMe() {
     const res = await fetch('/api/portal/me');

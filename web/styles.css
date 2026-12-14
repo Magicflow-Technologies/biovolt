@@ -506,32 +506,55 @@ h2 {
   margin: 0 auto;
 }
 
+.pricing-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 1080px;
+  align-items: stretch;
+}
+
 .price-card {
   position: relative;
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: var(--radius);
-  padding: 32px;
+  padding: 30px 26px;
   display: flex;
   flex-direction: column;
 }
 
 .price-featured {
   border: 2px solid var(--primary);
-  background: linear-gradient(180deg, #ffffff 0%, #f4fcfb 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f1fcfb 100%);
   box-shadow: var(--shadow);
+  transform: translateY(-4px);
 }
 
 .price-badge {
   position: absolute;
   top: -13px;
-  right: 22px;
+  right: 18px;
   background: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
   color: #fff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.price-badge-soft {
+  background: var(--pastel-cyan);
+  color: var(--navy);
+  border: 1px solid #a8e3ee;
+}
+
+.price-kicker {
   font-size: 0.78rem;
   font-weight: 700;
-  padding: 4px 13px;
-  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+  margin-bottom: 6px;
 }
 
 .price-card h3 {
@@ -541,9 +564,45 @@ h2 {
 }
 
 .price-amount {
-  font-size: 1.35rem;
-  color: var(--primary);
-  margin-bottom: 10px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 1.9rem;
+  color: var(--navy);
+  margin-bottom: 4px;
+}
+
+.price-unit {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.price-subnote {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.price-save {
+  color: var(--green-ink);
+}
+
+.payment-trust-bar {
+  margin: 28px auto 0;
+  max-width: 760px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--muted);
 }
 
 .price-desc {
@@ -849,8 +908,13 @@ h2 {
   .cards-3,
   .science-grid,
   .pricing-grid,
+  .pricing-grid-3,
   .register-wrapper {
     grid-template-columns: 1fr;
+  }
+
+  .price-featured {
+    transform: none;
   }
 
   .hero {

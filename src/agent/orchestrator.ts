@@ -90,9 +90,10 @@ function buildUnregisteredWelcomeMessage(options: {
     `1️⃣ Ingresa aquí y completa tu filtro inicial (2 min): ${options.webRegistrationUrl}`,
     '2️⃣ Revisa tu resultado del semáforo de seguridad y elige tu plan.',
     '3️⃣ Vuelve a escribirme por este mismo WhatsApp y arrancamos tu acompañamiento.',
-    '*Planes disponibles:*',
-    `• *Plan Básico:* ${options.planBasicoPriceLabel} — acompañamiento diario 24/7 por WhatsApp, ficha biológica personalizada, guía de comidas peruanas y seguimiento de avances.`,
-    `• *${options.planFamiliarPriceLabel}* — cuentas separadas para acompañar a tu familia sin mezclar historiales.`,
+    '*Planes disponibles (Mercado Pago · Yape · Tarjetas):*',
+    `• *Básico Mensual:* ${options.planBasicoPriceLabel} (1 número · sin compromiso).`,
+    '• *Básico Trimestral (Recomendado):* S/ 75 / 3 meses (S/ 25/mes · ahorra 17 %).',
+    `• *Familiar Mensual:* ${options.planFamiliarPriceLabel}.`,
   ].join('\n\n');
 }
 

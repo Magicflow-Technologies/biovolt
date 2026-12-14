@@ -12,24 +12,6 @@
     }
   }
 
-  // Cargar precios dinámicos configurados en .env
-  fetch('/api/public-config')
-    .then((res) => (res.ok ? res.json() : null))
-    .then((cfg) => {
-      if (!cfg) return;
-      const basicoEl = document.getElementById('planBasicoPrice');
-      const familiarEl = document.getElementById('planFamiliarPrice');
-      if (basicoEl && cfg.planBasicoPriceLabel) {
-        basicoEl.textContent = cfg.planBasicoPriceLabel;
-      }
-      if (familiarEl && cfg.planFamiliarPriceLabel) {
-        familiarEl.textContent = cfg.planFamiliarPriceLabel;
-      }
-    })
-    .catch(() => {
-      // Mantener valores por defecto del HTML
-    });
-
   function showError(message) {
     errorBox.textContent = message;
     errorBox.hidden = false;
