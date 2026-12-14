@@ -1,4 +1,84 @@
 (() => {
+  // Carrusel del Hero (autoplay suave + pausa al interactuar + swipe táctil)
+  const heroCarousel = document.getElementById('heroCarousel');
+  if (heroCarousel) {
+    const slides = Array.from(heroCarousel.querySelectorAll('.hero-slide'));
+    const dots = Array.from(heroCarousel.querySelectorAll('.hero-dot'));
+    const prevBtn = document.getElementById('heroPrev');
+    const nextBtn = document.getElementById('heroNext');
+    let current = 0;
+    let timerId = null;
+    let touchStartX = null;
+
+    function goToSlide(index) {
+      if (!slides.length) return;
+      current = ((index % slides.length) + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        const active = i === current;
+        slide.classList.toggle('is-active', active);
+        slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+      });
+      dots.forEach((dot, i) => {
+        const active = i === current;
+        dot.classList.toggle('is-active', active);
+        dot.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+
+    function startAutoplay() {
+      stopAutoplay();
+      timerId = window.setInterval(() => goToSlide(current + 1), 6500);
+    }
+
+    function stopAutoplay() {
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    prevBtn?.addEventListener('click', () => {
+      goToSlide(current - 1);
+      startAutoplay();
+    });
+    nextBtn?.addEventListener('click', () => {
+      goToSlide(current + 1);
+      startAutoplay();
+    });
+    dots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        const target = Number(dot.getAttribute('data-target') || '0');
+        goToSlide(target);
+        startAutoplay();
+      });
+    });
+
+    heroCarousel.addEventListener('mouseenter', stopAutoplay);
+    heroCarousel.addEventListener('mouseleave', startAutoplay);
+    heroCarousel.addEventListener(
+      'touchstart',
+      (e) => {
+        touchStartX = e.changedTouches[0]?.clientX ?? null;
+        stopAutoplay();
+      },
+      { passive: true }
+    );
+    heroCarousel.addEventListener(
+      'touchend',
+      (e) => {
+        const endX = e.changedTouches[0]?.clientX ?? null;
+        if (touchStartX !== null && endX !== null && Math.abs(endX - touchStartX) > 40) {
+          goToSlide(endX < touchStartX ? current + 1 : current - 1);
+        }
+        touchStartX = null;
+        startAutoplay();
+      },
+      { passive: true }
+    );
+
+    startAutoplay();
+  }
+
   const form = document.getElementById('registerForm');
   const submitBtn = document.getElementById('submitBtn');
   const errorBox = document.getElementById('formError');

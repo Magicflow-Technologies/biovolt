@@ -240,15 +240,118 @@ h2 {
   color: var(--navy);
 }
 
-h1 {
+h1,
+.hero-title {
   font-size: clamp(2.1rem, 4vw, 3.2rem);
+  font-family: 'Fraunces', serif;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px;
+  line-height: 1.15;
+  color: var(--navy);
 }
 
-h1 span {
+h1 span,
+.hero-title span {
   background: linear-gradient(120deg, var(--primary) 0%, var(--primary-2) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.pill-accent {
+  background: linear-gradient(90deg, #dcfce7, #d5f3fa);
+  border-color: #86efac;
+  color: #0b5d44;
+}
+
+/* HERO CAROUSEL */
+.hero-carousel {
+  margin-bottom: 22px;
+}
+
+.hero-slides {
+  display: grid;
+  overflow: hidden;
+}
+
+.hero-slide {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateX(18px);
+  pointer-events: none;
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+
+.hero-slide.is-active {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.hero-slide .trust-row {
+  margin-top: 16px;
+  margin-bottom: 0;
+}
+
+.hero-carousel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.hero-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background: #b7e2ec;
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.hero-dot.is-active {
+  width: 30px;
+  background: linear-gradient(90deg, var(--primary), var(--primary-2));
+}
+
+.hero-arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1.5px solid #bceaf0;
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 1.25rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.hero-arrow:hover {
+  background: var(--pastel-cyan);
+  border-color: var(--primary);
+}
+
+.hero-arrow:active {
+  transform: scale(0.95);
 }
 
 h2 {
