@@ -172,7 +172,7 @@ describe('Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)', () => {
       url: `/pagar?t=${encodeURIComponent(magicToken)}`,
     });
     expect(magicRes.statusCode).toBe(302);
-    expect(magicRes.headers.location).toBe('/app#billingSection');
+    expect(magicRes.headers.location).toBe('/app#pagos');
     expect(String(magicRes.headers['set-cookie'])).toContain(`${USER_SESSION_COOKIE}=`);
 
     // 2. Usuario VERDE -> genera checkout de Básico Trimestral (S/ 75 / 90 días)

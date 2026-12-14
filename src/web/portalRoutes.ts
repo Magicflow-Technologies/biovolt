@@ -29,12 +29,24 @@ export interface PortalStatsSummary {
   lastInteractionAt: string | null;
 }
 
+export interface PortalPaymentItem {
+  id: string;
+  planCode: string;
+  amountPen: number;
+  durationDays: number;
+  status: string;
+  paymentMethod: string | null;
+  createdAt: string;
+  approvedAt: string | null;
+}
+
 export interface PortalStore {
   findUserByEmail(email: string): Promise<UserRecord | null>;
   findUserById(userId: string): Promise<UserRecord | null>;
   getProfileByUserId(userId: string): Promise<BiologicalProfileRecord | null>;
   getConfirmedLabFlags(userId: string): Promise<LabFlagCode[]>;
   getUserStats(userId: string): Promise<PortalStatsSummary>;
+  getUserPayments?(userId: string): Promise<PortalPaymentItem[]>;
 }
 
 export class SupabasePortalStore implements PortalStore {
@@ -118,6 +130,32 @@ export class SupabasePortalStore implements PortalStore {
       topSkills,
       lastInteractionAt: rows[0]?.created_at ? String(rows[0].created_at) : null,
     };
+  }
+
+  async getUserPayments(userId: string): Promise<PortalPaymentItem[]> {
+    try {
+      const { data, error } = await this.supabase
+        .from('payments')
+        .select('id, plan_code, amount_pen, duration_days, status, payment_method, created_at, approved_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      if (error) return [];
+
+      return (data ?? []).map((row) => ({
+        id: String(row.id),
+        planCode: String(row.plan_code),
+        amountPen: Number(row.amount_pen ?? 0),
+        durationDays: Number(row.duration_days ?? 30),
+        status: String(row.status),
+        paymentMethod: row.payment_method ? String(row.payment_method) : null,
+        createdAt: String(row.created_at),
+        approvedAt: row.approved_at ? String(row.approved_at) : null,
+      }));
+    } catch {
+      return [];
+    }
   }
 }
 
@@ -243,6 +281,9 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
 
     const labFlags = await options.store.getConfirmedLabFlags(user.id);
     const stats = await options.store.getUserStats(user.id);
+    const payments = options.store.getUserPayments
+      ? await options.store.getUserPayments(user.id)
+      : [];
     const guardrails = evaluateClinicalGuardrails(user, profile, labFlags);
     const curiousFacts = buildPersonalizedCuriousFacts(user, profile, labFlags, guardrails);
 
@@ -313,6 +354,7 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
         })),
       },
       curiousFacts,
+      payments,
       whatsappUrl: botDigits ? `https://wa.me/${botDigits}` : null,
     });
   });

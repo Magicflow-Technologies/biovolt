@@ -232,7 +232,7 @@ export function registerPaymentRoutes(app: FastifyInstance, options: PaymentRout
       maxAgeSeconds,
       Boolean(options.isProduction)
     );
-    return reply.redirect('/app#billingSection');
+    return reply.redirect('/app#pagos');
   });
 
   // Catálogo público de planes para landing y /app

@@ -1,6 +1,7 @@
 (() => {
   const loginView = document.getElementById('loginView');
   const dashboardView = document.getElementById('dashboardView');
+  const mobileBottomNav = document.getElementById('mobileBottomNav');
   const logoutBtn = document.getElementById('logoutBtn');
 
   const portalLoginForm = document.getElementById('portalLoginForm');
@@ -8,8 +9,58 @@
   const authMsg = document.getElementById('authMsg');
   const forgotSupportLink = document.getElementById('forgotSupportLink');
   const billingSection = document.getElementById('billingSection');
+  const redBlockBillingNotice = document.getElementById('redBlockBillingNotice');
   const billingError = document.getElementById('billingError');
   const paymentBanner = document.getElementById('paymentBanner');
+  const upgradeStrip = document.getElementById('upgradeStrip');
+
+  const VALID_TABS = ['panel', 'ficha', 'capsulas', 'pagos'];
+
+  function switchTab(tabName) {
+    const target = VALID_TABS.includes(tabName) ? tabName : 'panel';
+
+    for (const id of VALID_TABS) {
+      const section = document.getElementById(`section-${id}`);
+      if (section) section.hidden = id !== target;
+    }
+
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      const isMatch = btn.getAttribute('data-tab') === target;
+      btn.classList.toggle('active', isMatch);
+    });
+
+    if (window.location.hash !== `#${target}`) {
+      history.replaceState(null, '', `#${target}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resolveInitialTab() {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('payment')) {
+      return 'pagos';
+    }
+    const rawHash = window.location.hash.replace(/^#/, '').toLowerCase();
+    if (rawHash === 'billingsection' || rawHash === 'pagos') {
+      return 'pagos';
+    }
+    if (VALID_TABS.includes(rawHash)) {
+      return rawHash;
+    }
+    return 'panel';
+  }
+
+  // Cargar número de soporte dinámico desde el servidor
+  fetch('/api/portal/support-info')
+    .then((res) => (res.ok ? res.json() : null))
+    .then((info) => {
+      if (info && info.supportWhatsappUrl && forgotSupportLink) {
+        forgotSupportLink.href = info.supportWhatsappUrl;
+      }
+    })
+    .catch(() => {
+      // Mantener enlace por defecto en el HTML
+    });
 
   // Mostrar aviso al regresar desde Mercado Pago Checkout Pro
   const urlParams = new URLSearchParams(window.location.search);
@@ -35,18 +86,6 @@
     }
   }
 
-  // Cargar número de soporte dinámico desde el servidor
-  fetch('/api/portal/support-info')
-    .then((res) => (res.ok ? res.json() : null))
-    .then((info) => {
-      if (info && info.supportWhatsappUrl && forgotSupportLink) {
-        forgotSupportLink.href = info.supportWhatsappUrl;
-      }
-    })
-    .catch(() => {
-      // Mantener enlace por defecto en el HTML
-    });
-
   function showAuthError(text) {
     authMsg.textContent = text;
     authMsg.hidden = false;
@@ -61,15 +100,27 @@
 
   function formatStatus(status) {
     const map = {
-      LEAD: 'Diagnóstico Inicial',
+      LEAD: 'Prueba Inicial',
       ONBOARDING: 'Día 1 (Onboarding)',
       ACTIVO_FASE_1: 'Fase 1 · Base',
       ACTIVO_FASE_2: 'Fase 2 · Ritmo',
       ACTIVO_FASE_3: 'Fase 3 · Fuerza',
       PAUSADO: 'Pausado',
-      BLOQUEADO_ROJO: 'En pausa médica',
+      BLOQUEADO_ROJO: 'Pausa médica',
     };
     return map[status] || status;
+  }
+
+  function formatPlanCode(code) {
+    const map = {
+      BASICO_MENSUAL: 'Básico Mensual (30 días)',
+      BASICO_TRIMESTRAL: 'Básico Trimestral (90 días)',
+      FAMILIAR_MENSUAL: 'Familiar Mensual (30 días)',
+      PLAN_BASICO: 'Plan Básico',
+      PLAN_FAMILIAR: 'Plan Familiar',
+      LEAD_FREE: 'Prueba Gratuita (5 mensajes)',
+    };
+    return map[code] || code;
   }
 
   function formatDateShort(iso) {
@@ -81,6 +132,7 @@
   function renderDashboard(data) {
     loginView.hidden = true;
     dashboardView.hidden = false;
+    mobileBottomNav.hidden = false;
     logoutBtn.hidden = false;
 
     const badge = document.getElementById('trafficBadge');
@@ -89,8 +141,8 @@
 
     document.getElementById('welcomeHeading').textContent = `Hola, ${data.user.fullName}`;
     document.getElementById('goalSubtext').textContent = data.profile.currentGoals
-      ? `Objetivo actual: ${data.profile.currentGoals}`
-      : 'Tu acompañamiento biológico diario está activo.';
+      ? `Objetivo: ${data.profile.currentGoals}`
+      : 'Tu acompañamiento biológico diario.';
 
     const waBtn = document.getElementById('openWaBtn');
     if (data.whatsappUrl) {
@@ -100,10 +152,18 @@
       waBtn.hidden = true;
     }
 
+    // Mostrar franja de aviso en Panel si aún es LEAD o PAUSADO (y no es ROJO)
+    if (upgradeStrip) {
+      const needsUpgrade =
+        (data.user.status === 'LEAD' || data.user.status === 'PAUSADO') &&
+        data.user.trafficLight !== 'ROJO';
+      upgradeStrip.hidden = !needsUpgrade;
+    }
+
     document.getElementById('kpiStatus').textContent = formatStatus(data.user.status);
     document.getElementById('kpiPhaseDays').textContent = data.user.daysInPhase
-      ? `Día ${data.user.daysInPhase} en esta fase`
-      : 'Fase por iniciar';
+      ? `Día ${data.user.daysInPhase} en fase`
+      : 'Por iniciar';
 
     document.getElementById('kpiUsage').textContent = `${data.usage.used} / ${data.usage.limit}`;
     const bar = document.getElementById('usageBar');
@@ -112,30 +172,31 @@
       data.usage.percent >= 90 ? 'danger' : data.usage.percent >= 75 ? 'warn' : ''
     }`;
     document.getElementById('kpiReset').textContent = data.usage.isLeadCap
-      ? 'Mensajes de diagnóstico inicial'
-      : `Renueva el ${formatDateShort(data.usage.quotaResetAt)}`;
+      ? 'Mensajes de prueba'
+      : `Renueva ${formatDateShort(data.usage.quotaResetAt)}`;
 
     document.getElementById('kpiEval').textContent =
-      data.user.daysUntilEvaluation !== null ? `En ${data.user.daysUntilEvaluation} días` : 'Por definir';
-    document.getElementById('kpiPlan').textContent = `Plan: ${data.user.planType.replace(/_/g, ' ')}`;
+      data.user.daysUntilEvaluation !== null ? `${data.user.daysUntilEvaluation} días` : 'Por definir';
+    document.getElementById('kpiPlan').textContent = formatPlanCode(data.user.planType);
 
-    document.getElementById('kpiTurns').textContent = `${data.usage.totalTurns} turnos`;
+    document.getElementById('kpiTurns').textContent = `${data.usage.totalTurns}`;
     document.getElementById('kpiLastSeen').textContent = data.usage.lastInteractionAt
-      ? `Último chat: ${formatDateShort(data.usage.lastInteractionAt)}`
-      : 'Sin chats registrados aún';
+      ? `Último: ${formatDateShort(data.usage.lastInteractionAt)}`
+      : 'Sin chats aún';
 
+    // Ficha biológica
     const profileBits = [
       data.user.email ? data.user.email : null,
       data.profile.age ? `${data.profile.age} años` : null,
       data.profile.regionPeru ? `Región ${data.profile.regionPeru}` : null,
-      `WhatsApp +${data.user.phoneNumber}`,
+      `+${data.user.phoneNumber}`,
     ].filter(Boolean);
     document.getElementById('profileSummary').textContent = profileBits.join(' · ');
 
     const bodyMetricsEl = document.getElementById('bodyMetricsTags');
     const metricBadges = [];
     if (data.profile.weightKg) {
-      metricBadges.push(`<span class="tag tag-mint">Peso aprox.: ${escapeHtml(data.profile.weightKg)} kg</span>`);
+      metricBadges.push(`<span class="tag tag-mint">Peso: ${escapeHtml(data.profile.weightKg)} kg</span>`);
     }
     if (data.profile.waistReference) {
       metricBadges.push(`<span class="tag tag-mint">Cintura: ${escapeHtml(data.profile.waistReference)}</span>`);
@@ -149,7 +210,7 @@
     bodyMetricsEl.innerHTML =
       metricBadges.length > 0
         ? metricBadges.join('')
-        : '<span class="tag">Completa tu Día 1 en WhatsApp para ver tu peso, cintura y nivel aquí</span>';
+        : '<span class="tag">Completa tu Día 1 en WhatsApp para ver peso, cintura y nivel aquí</span>';
 
     const threadEl = document.getElementById('threadSummaryText');
     threadEl.textContent =
@@ -188,6 +249,7 @@
             .join('')
         : '<span class="tag">Escribe en WhatsApp para ver tus temas frecuentes</span>';
 
+    // Cápsulas
     const factsEl = document.getElementById('factsGrid');
     factsEl.innerHTML = data.curiousFacts
       .map(
@@ -201,23 +263,83 @@
       )
       .join('');
 
-    // Mostrar botones de pago Mercado Pago solo a perfiles aptos (jamás en Semáforo ROJO)
-    if (billingSection) {
-      billingSection.hidden = data.user.trafficLight === 'ROJO';
+    // Sección Pagos y Facturación
+    document.getElementById('billingPlanTitle').textContent = formatPlanCode(data.user.planType);
+    const expInfo = data.user.subscriptionExpiresAt
+      ? `Vigente hasta el ${formatDateShort(data.user.subscriptionExpiresAt)}`
+      : 'Sin suscripción paga activa todavía';
+    document.getElementById('billingPlanMeta').textContent = expInfo;
+
+    const subBadge = document.getElementById('billingStatusBadge');
+    const isActiveSub = data.user.subscriptionStatus === 'ACTIVE';
+    subBadge.className = `tag ${isActiveSub ? 'tag-mint' : 'tag-warn'}`;
+    subBadge.textContent = isActiveSub ? 'ACTIVO' : 'PENDIENTE DE PAGO';
+
+    const isRedBlocked = data.user.trafficLight === 'ROJO';
+    if (billingSection) billingSection.hidden = isRedBlocked;
+    if (redBlockBillingNotice) redBlockBillingNotice.hidden = !isRedBlocked;
+
+    const historyEl = document.getElementById('paymentHistoryList');
+    const payments = Array.isArray(data.payments) ? data.payments : [];
+    if (payments.length === 0) {
+      historyEl.innerHTML =
+        '<div class="payment-row" style="color: var(--muted)">Aún no tienes pagos registrados en tu cuenta.</div>';
+    } else {
+      historyEl.innerHTML = payments
+        .map((p) => {
+          const statusClass =
+            p.status === 'APPROVED' ? 'tag-mint' : p.status === 'PENDING' ? 'tag-warn' : 'tag';
+          return `
+            <div class="payment-row">
+              <div>
+                <strong>${escapeHtml(formatPlanCode(p.planCode))}</strong>
+                <div style="font-size: 0.78rem; color: var(--muted)">
+                  ${escapeHtml(formatDateShort(p.approvedAt || p.createdAt))}${
+                    p.paymentMethod ? ` · ${escapeHtml(p.paymentMethod.toUpperCase())}` : ''
+                  }
+                </div>
+              </div>
+              <div style="text-align: right">
+                <strong>S/ ${Number(p.amountPen).toFixed(2)}</strong>
+                <div style="margin-top: 3px"><span class="tag ${statusClass}">${escapeHtml(p.status)}</span></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
     }
+
+    switchTab(resolveInitialTab());
   }
 
-  // Botones de checkout Mercado Pago en /app
-  document.addEventListener('click', async (event) => {
-    const btn = event.target.closest('button.mp-pay-btn');
-    if (!btn) return;
+  // Navegación por pestañas (desktop + móvil + botones internos)
+  document.addEventListener('click', (event) => {
+    const tabBtn = event.target.closest('[data-tab]');
+    if (tabBtn) {
+      switchTab(tabBtn.getAttribute('data-tab'));
+      return;
+    }
+
+    const gotoBtn = event.target.closest('[data-goto-tab]');
+    if (gotoBtn) {
+      switchTab(gotoBtn.getAttribute('data-goto-tab'));
+      return;
+    }
+
+    const payBtn = event.target.closest('button.mp-pay-btn');
+    if (payBtn) {
+      void startMercadoPagoCheckout(payBtn);
+    }
+  });
+
+  async function startMercadoPagoCheckout(btn) {
     const planCode = btn.getAttribute('data-plan');
     if (!planCode) return;
 
     if (billingError) billingError.hidden = true;
     const originalText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Generando enlace seguro…';
+    btn.textContent = 'Abriendo Mercado Pago…';
 
     try {
       const res = await fetch('/api/payments/create-checkout', {
@@ -245,7 +367,7 @@
       btn.disabled = false;
       btn.textContent = originalText;
     }
-  });
+  }
 
   async function loadMe() {
     const res = await fetch('/api/portal/me');
@@ -255,6 +377,7 @@
     } else {
       loginView.hidden = false;
       dashboardView.hidden = true;
+      mobileBottomNav.hidden = true;
       logoutBtn.hidden = true;
     }
   }
