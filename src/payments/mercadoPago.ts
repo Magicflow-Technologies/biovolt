@@ -159,7 +159,10 @@ export function parseExternalReference(
 }
 
 export class HttpMercadoPagoGateway implements MercadoPagoGateway {
-  constructor(private readonly accessToken: string) {}
+  constructor(
+    private readonly accessToken: string,
+    private readonly forceSandbox = false
+  ) {}
 
   isConfigured(): boolean {
     return this.accessToken.trim().length > 0;
@@ -177,7 +180,17 @@ export class HttpMercadoPagoGateway implements MercadoPagoGateway {
     }
 
     const baseUrl = input.appPublicUrl.replace(/\/$/, '');
-    const isSandbox = this.accessToken.startsWith('TEST-');
+    // Los tokens de prueba nuevos de Mercado Pago también empiezan con APP_USR-,
+    // por eso soportamos tanto MP_SANDBOX=true como el prefijo clásico TEST-.
+    const isSandbox = this.forceSandbox || this.accessToken.startsWith('TEST-');
+
+    const payerPayload: Record<string, string> = {};
+    if (!isSandbox && input.payerEmail) {
+      payerPayload.email = input.payerEmail;
+    }
+    if (input.payerName) {
+      payerPayload.name = input.payerName;
+    }
 
     const body = {
       items: [
@@ -190,12 +203,9 @@ export class HttpMercadoPagoGateway implements MercadoPagoGateway {
           unit_price: input.plan.amountPen,
         },
       ],
-      // En Sandbox (TEST-...), omitir payer.email para que Mercado Pago permita ingresar
-      // un e-mail de usuario de prueba (evita error "No puedes pagar con este e-mail").
-      payer: {
-        ...(!isSandbox && input.payerEmail ? { email: input.payerEmail } : {}),
-        ...(input.payerName ? { name: input.payerName } : {}),
-      },
+      // En Sandbox omitimos payer.email para que Mercado Pago no precargue un correo real
+      // ni bloquee la prueba con "No puedes pagar con este e-mail" / "Una de las partes es de prueba".
+      ...(Object.keys(payerPayload).length > 0 ? { payer: payerPayload } : {}),
       external_reference: `${input.userId}:${input.plan.code}`,
       notification_url: `${baseUrl}/webhook/mercadopago`,
       back_urls: {

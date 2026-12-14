@@ -1,8 +1,9 @@
 import { createHmac } from 'node:crypto';
 import Fastify from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { UserRecord } from '../src/db/types.js';
 import {
+  HttpMercadoPagoGateway,
   PAYMENT_PLANS,
   verifyMercadoPagoWebhookSignature,
   type MercadoPagoGateway,
@@ -229,5 +230,51 @@ describe('Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)', () => {
     expect(activationCalls).toBe(1);
 
     await app.close();
+  });
+
+  it('en modo MP_SANDBOX=true (incluso con token APP_USR-...) omite payer.email y usa sandbox_init_point', async () => {
+    const capturedBodies: Array<Record<string, unknown>> = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      capturedBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({
+          id: 'pref-test-123',
+          init_point: 'https://www.mercadopago.com.pe/checkout/v1/redirect?pref_id=pref-test-123',
+          sandbox_init_point:
+            'https://sandbox.mercadopago.com.pe/checkout/v1/redirect?pref_id=pref-test-123',
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    try {
+      const sandboxGateway = new HttpMercadoPagoGateway('APP_USR-modern-test-token', true);
+      const sandboxRes = await sandboxGateway.createCheckoutPreference({
+        userId: 'u-1',
+        plan: PAYMENT_PLANS.BASICO_MENSUAL,
+        payerEmail: 'real@gmail.com',
+        payerName: 'Maycol',
+        appPublicUrl: 'https://biovolt.dashbportal.com',
+      });
+      expect(sandboxRes.isSandbox).toBe(true);
+      expect(sandboxRes.checkoutUrl).toContain('sandbox.mercadopago.com.pe');
+      expect((capturedBodies[0]?.payer as Record<string, unknown> | undefined)?.email).toBeUndefined();
+
+      const prodGateway = new HttpMercadoPagoGateway('APP_USR-prod-token', false);
+      const prodRes = await prodGateway.createCheckoutPreference({
+        userId: 'u-1',
+        plan: PAYMENT_PLANS.BASICO_MENSUAL,
+        payerEmail: 'real@gmail.com',
+        payerName: 'Maycol',
+        appPublicUrl: 'https://biovolt.dashbportal.com',
+      });
+      expect(prodRes.isSandbox).toBe(false);
+      expect(prodRes.checkoutUrl).toContain('www.mercadopago.com.pe');
+      expect((capturedBodies[1]?.payer as Record<string, unknown> | undefined)?.email).toBe(
+        'real@gmail.com'
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

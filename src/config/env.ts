@@ -61,6 +61,10 @@ const envSchema = z.object({
   // Mercado Pago Checkout Pro (Perú - PEN)
   MP_ACCESS_TOKEN: z.string().optional().default(''),
   MP_WEBHOOK_SECRET: z.string().optional().default(''),
+  MP_SANDBOX: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 
   // Portal de usuario (/app) y Panel de Administración (/admin)
   ADMIN_PASSWORD: z.string().min(6).default('biovolt-admin-change-me'),

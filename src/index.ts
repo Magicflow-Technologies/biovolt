@@ -159,7 +159,7 @@ async function bootstrap(): Promise<void> {
 
   // 8. Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)
   registerPaymentRoutes(app, {
-    gateway: new HttpMercadoPagoGateway(env.MP_ACCESS_TOKEN),
+    gateway: new HttpMercadoPagoGateway(env.MP_ACCESS_TOKEN, env.MP_SANDBOX),
     store: new SupabasePaymentStore(supabase),
     whatsappProvider: provider,
     sessionSecret: env.SESSION_SECRET,
