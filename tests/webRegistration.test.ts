@@ -55,6 +55,7 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
       async registerLeadOrBlocked(input) {
         savedRecords.push(input);
         return {
+          userId: `u-reg-${savedRecords.length}`,
           alreadyActiveSubscriber: false,
           effectiveStatus: input.status,
           effectiveTrafficLight: input.trafficLight,
@@ -68,6 +69,8 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
       whatsappBotNumber: '51954750523',
       planBasicoPriceLabel: 'S/ 30 al mes (~$9 USD)',
       planFamiliarPriceLabel: 'Plan Familiar (hasta 3 números independientes)',
+      sessionSecret: 'test-session-secret-min-32-characters',
+      isProduction: false,
     });
 
     // 1. Landing HTML
@@ -104,6 +107,7 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
     });
 
     expect(greenRes.statusCode).toBe(201);
+    expect(String(greenRes.headers['set-cookie'])).toContain('bv_user_session=');
     const greenBody = greenRes.json();
     expect(greenBody.trafficLight).toBe('VERDE');
     expect(greenBody.normalizedPhone).toBe('51941523331');

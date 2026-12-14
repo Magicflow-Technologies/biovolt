@@ -5,7 +5,12 @@ import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { PeruRegion, TrafficLight, UserStatus } from '../db/types.js';
 import type { WhatsAppProvider } from '../whatsapp/types.js';
-import { hashPassword } from './sessionAuth.js';
+import {
+  hashPassword,
+  setSessionCookie,
+  signSessionToken,
+  USER_SESSION_COOKIE,
+} from './sessionAuth.js';
 
 const ALLOWED_WEB_CONDITIONS = [
   'gastritis',
@@ -140,6 +145,7 @@ export interface WebRegistrationPersistence {
     trafficLight: TrafficLight;
     status: UserStatus;
   }): Promise<{
+    userId?: string;
     alreadyActiveSubscriber: boolean;
     emailAlreadyInUse?: boolean;
     effectiveStatus: UserStatus;
@@ -164,6 +170,7 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
     trafficLight: TrafficLight;
     status: UserStatus;
   }): Promise<{
+    userId?: string;
     alreadyActiveSubscriber: boolean;
     emailAlreadyInUse?: boolean;
     effectiveStatus: UserStatus;
@@ -272,6 +279,7 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
     }
 
     return {
+      userId,
       alreadyActiveSubscriber: false,
       effectiveStatus: input.status,
       effectiveTrafficLight: input.trafficLight,
@@ -288,6 +296,8 @@ export interface WebRoutesOptions {
   whatsappProvider?: Pick<WhatsAppProvider, 'sendTemplateMessage'>;
   welcomeTemplateName?: string;
   templateLanguageCode?: string;
+  sessionSecret?: string;
+  isProduction?: boolean;
 }
 
 async function sendStaticFile(
@@ -427,6 +437,26 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
             'No se pudo enviar plantilla de bienvenida por WhatsApp tras el registro web'
           );
         }
+      }
+
+      // Auto-login automático tras el registro para que pueda ir directo a /app o pagar sin volver a loguearse
+      if (saved.userId && options.sessionSecret) {
+        const maxAgeSeconds = 7 * 24 * 60 * 60;
+        const sessionToken = signSessionToken(
+          {
+            role: 'user',
+            sub: saved.userId,
+            exp: Date.now() + maxAgeSeconds * 1000,
+          },
+          options.sessionSecret
+        );
+        setSessionCookie(
+          reply,
+          USER_SESSION_COOKIE,
+          sessionToken,
+          maxAgeSeconds,
+          Boolean(options.isProduction)
+        );
       }
 
       return reply.code(201).send({

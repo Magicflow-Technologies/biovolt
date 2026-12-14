@@ -24,6 +24,7 @@ import { extractTurnMemoryUpdate } from './memory/turnMemoryExtractor.js';
 import { buildContextCachedMessages } from './promptBuilder/contextCacheBuilder.js';
 import { detectEmergencyRedFlag } from './router/deterministicOverrides.js';
 import { SkillRouter } from './router/semanticRouter.js';
+import { signSessionToken } from '../web/sessionAuth.js';
 
 export interface TurnInput {
   phoneNumber: string;
@@ -71,6 +72,8 @@ export interface OrchestratorDependencies {
     requireWebRegistration?: boolean;
     webRegistrationUrl?: string;
     paymentLinkUrl?: string;
+    appPublicUrl?: string;
+    sessionSecret?: string;
     planBasicoPriceLabel?: string;
     planFamiliarPriceLabel?: string;
   };
@@ -125,6 +128,26 @@ export class AgentOrchestrator {
   constructor(private readonly deps: OrchestratorDependencies) {
     this.router = new SkillRouter(deps.llmClient);
     this.rf05Manager = new Rf05Manager(deps.profileRepo, deps.labFlagRepo);
+  }
+
+  private buildDirectPaymentUrl(userId: string): string {
+    if (this.deps.config.appPublicUrl && this.deps.config.sessionSecret) {
+      const token = signSessionToken(
+        {
+          role: 'user',
+          sub: userId,
+          exp: Date.now() + 24 * 60 * 60 * 1000, // Válido 24 horas
+        },
+        this.deps.config.sessionSecret
+      );
+      const base = this.deps.config.appPublicUrl.replace(/\/$/, '');
+      return `${base}/pagar?t=${encodeURIComponent(token)}`;
+    }
+    return (
+      this.deps.config.paymentLinkUrl ??
+      this.deps.config.webRegistrationUrl ??
+      'https://biovolt.dashbportal.com/app'
+    );
   }
 
   async handleTurn(input: TurnInput): Promise<TurnOutput> {
@@ -226,7 +249,7 @@ export class AgentOrchestrator {
       return {
         replyText: buildPausedAccountMessage({
           fullName: user.full_name ?? input.fullName ?? undefined,
-          webRegistrationUrl,
+          webRegistrationUrl: this.buildDirectPaymentUrl(user.id),
           planBasicoPriceLabel,
         }),
         loadedPrimarySkills: [],
@@ -247,17 +270,14 @@ export class AgentOrchestrator {
     // 2. Control de cuotas (LEAD vs suscriptores activos)
     if (user.status === 'LEAD') {
       if (user.lead_message_count >= this.deps.config.leadMaxMessages) {
-        const paymentLink =
-          this.deps.config.paymentLinkUrl ??
-          this.deps.config.webRegistrationUrl ??
-          'https://biovolt.dashbportal.com/#planes';
+        const paymentLink = this.buildDirectPaymentUrl(user.id);
         const priceLabel =
-          this.deps.config.planBasicoPriceLabel ?? 'S/ 30 al mes (~$9 USD)';
+          this.deps.config.planBasicoPriceLabel ?? 'S/ 30 / mes (~$9 USD)';
         const greetingName = user.full_name ? `, ${user.full_name}` : '';
         const leadCapMsg = [
           `Hola${greetingName} 👋 Completaste tus ${this.deps.config.leadMaxMessages} mensajes de diagnóstico inicial en *BioVolt*.`,
-          `Para abrir tu *Ficha Biológica Viva* y continuar con tu acompañamiento diario 24/7 (*Plan Básico: ${priceLabel}*), activa tu acceso aquí:\n${paymentLink}`,
-          'Apenas confirmes tu acceso, retomamos de inmediato con tu Día 1 personalizado.',
+          `Para abrir tu *Ficha Biológica Viva* y continuar con tu acompañamiento 24/7, elige tu plan (desde *${priceLabel}*, Trimestral *S/ 75* ahorrando 17 %, o Familiar *S/ 69*) y paga directo sin iniciar sesión aquí:\n${paymentLink}`,
+          'Apenas se apruebe tu pago con Mercado Pago o Yape, activamos tu Día 1 automáticamente.',
         ].join('\n\n');
         return {
           replyText: leadCapMsg,

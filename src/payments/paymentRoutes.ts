@@ -6,6 +6,8 @@ import type { WhatsAppProvider } from '../whatsapp/types.js';
 import {
   extractJsonBody,
   getCookieFromRequest,
+  setSessionCookie,
+  signSessionToken,
   USER_SESSION_COOKIE,
   verifySessionToken,
 } from '../web/sessionAuth.js';
@@ -176,6 +178,7 @@ export interface PaymentRoutesOptions {
   store: PaymentStore;
   whatsappProvider: Pick<WhatsAppProvider, 'sendTextMessage'>;
   sessionSecret: string;
+  isProduction?: boolean;
   appPublicUrl: string;
   webhookSecret: string;
 }
@@ -202,6 +205,36 @@ function mapMpStatus(
 }
 
 export function registerPaymentRoutes(app: FastifyInstance, options: PaymentRoutesOptions): void {
+  // Enlace mágico directo desde WhatsApp (/pagar?t=<token_firmado>):
+  // autentica al usuario automáticamente y lo lleva directo a elegir plan y pagar sin pedir login.
+  app.get('/pagar', async (req: FastifyRequest, reply: FastifyReply) => {
+    const query = req.query as Record<string, string | undefined>;
+    const token = query.t;
+    const session = verifySessionToken(token, options.sessionSecret, 'user');
+    if (!session) {
+      return reply.redirect('/app');
+    }
+
+    const maxAgeSeconds = 7 * 24 * 60 * 60;
+    const freshCookieToken = signSessionToken(
+      {
+        role: 'user',
+        sub: session.sub,
+        exp: Date.now() + maxAgeSeconds * 1000,
+      },
+      options.sessionSecret
+    );
+
+    setSessionCookie(
+      reply,
+      USER_SESSION_COOKIE,
+      freshCookieToken,
+      maxAgeSeconds,
+      Boolean(options.isProduction)
+    );
+    return reply.redirect('/app#billingSection');
+  });
+
   // Catálogo público de planes para landing y /app
   app.get('/api/payments/plans', async () => ({
     configured: options.gateway.isConfigured(),

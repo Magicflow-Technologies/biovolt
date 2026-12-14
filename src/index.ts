@@ -70,6 +70,8 @@ async function bootstrap(): Promise<void> {
       requireWebRegistration: env.REQUIRE_WEB_REGISTRATION,
       webRegistrationUrl: env.WEB_REGISTRATION_URL,
       paymentLinkUrl: env.PAYMENT_LINK_URL,
+      appPublicUrl: env.APP_PUBLIC_URL,
+      sessionSecret: env.SESSION_SECRET,
       planBasicoPriceLabel: env.PLAN_BASICO_PRICE_LABEL,
       planFamiliarPriceLabel: env.PLAN_FAMILIAR_PRICE_LABEL,
     },
@@ -127,6 +129,8 @@ async function bootstrap(): Promise<void> {
     whatsappProvider: provider,
     welcomeTemplateName: env.META_WA_TEMPLATE_WELCOME,
     templateLanguageCode: env.META_WA_TEMPLATE_LANG,
+    sessionSecret: env.SESSION_SECRET,
+    isProduction: env.NODE_ENV === 'production',
   });
 
   registerPortalRoutes(app, {
@@ -159,6 +163,7 @@ async function bootstrap(): Promise<void> {
     store: new SupabasePaymentStore(supabase),
     whatsappProvider: provider,
     sessionSecret: env.SESSION_SECRET,
+    isProduction: env.NODE_ENV === 'production',
     appPublicUrl: env.APP_PUBLIC_URL,
     webhookSecret: env.MP_WEBHOOK_SECRET,
   });
