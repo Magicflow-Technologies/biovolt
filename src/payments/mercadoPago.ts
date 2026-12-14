@@ -190,8 +190,10 @@ export class HttpMercadoPagoGateway implements MercadoPagoGateway {
           unit_price: input.plan.amountPen,
         },
       ],
+      // En Sandbox (TEST-...), omitir payer.email para que Mercado Pago permita ingresar
+      // un e-mail de usuario de prueba (evita error "No puedes pagar con este e-mail").
       payer: {
-        ...(input.payerEmail ? { email: input.payerEmail } : {}),
+        ...(!isSandbox && input.payerEmail ? { email: input.payerEmail } : {}),
         ...(input.payerName ? { name: input.payerName } : {}),
       },
       external_reference: `${input.userId}:${input.plan.code}`,
