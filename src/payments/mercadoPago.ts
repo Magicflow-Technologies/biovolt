@@ -242,11 +242,13 @@ export class HttpMercadoPagoGateway implements MercadoPagoGateway {
     }
 
     const sandboxUrl = data.sandbox_init_point || data.init_point;
+    // Mercado Pago Checkout Pro actual recomienda usar siempre `init_point` (incluso con
+    // credenciales de prueba), ya que `sandbox_init_point` suele devolver "Oh, no, algo anduvo mal."
     return {
       preferenceId: data.id,
       initPoint: data.init_point,
       sandboxInitPoint: sandboxUrl,
-      checkoutUrl: isSandbox ? sandboxUrl : data.init_point,
+      checkoutUrl: data.init_point,
       isSandbox,
     };
   }

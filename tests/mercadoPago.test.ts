@@ -232,7 +232,7 @@ describe('Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)', () => {
     await app.close();
   });
 
-  it('en modo MP_SANDBOX=true (incluso con token APP_USR-...) omite payer.email y usa sandbox_init_point', async () => {
+  it('en modo MP_SANDBOX=true (incluso con token APP_USR-...) omite payer.email y usa init_point', async () => {
     const capturedBodies: Array<Record<string, unknown>> = [];
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
       capturedBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
@@ -257,7 +257,7 @@ describe('Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)', () => {
         appPublicUrl: 'https://biovolt.dashbportal.com',
       });
       expect(sandboxRes.isSandbox).toBe(true);
-      expect(sandboxRes.checkoutUrl).toContain('sandbox.mercadopago.com.pe');
+      expect(sandboxRes.checkoutUrl).toContain('www.mercadopago.com.pe');
       expect((capturedBodies[0]?.payer as Record<string, unknown> | undefined)?.email).toBeUndefined();
 
       const prodGateway = new HttpMercadoPagoGateway('APP_USR-prod-token', false);
