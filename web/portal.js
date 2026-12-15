@@ -196,7 +196,7 @@
     const profileBits = [
       data.user.email ? data.user.email : null,
       data.profile.age ? `${data.profile.age} años` : null,
-      data.profile.regionPeru ? `Región ${data.profile.regionPeru}` : null,
+      data.profile.regionPeru ? `Zona ${data.profile.regionPeru}` : null,
       `+${data.user.phoneNumber}`,
     ].filter(Boolean);
     document.getElementById('profileSummary').textContent = profileBits.join(' · ');
@@ -443,7 +443,7 @@
                 ? `
               <form class="family-seat-form" data-seat="${seat.seatNumber}" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-top:10px">
                 <input type="text" name="memberName" required placeholder="Nombre del familiar" style="padding:8px 10px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
-                <input type="tel" name="memberPhone" required placeholder="WhatsApp (ej. 987654321)" style="padding:8px 10px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
+                <input type="tel" name="memberPhone" required placeholder="WhatsApp (ej. +51 900 123 456)" style="padding:8px 10px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
                 <button type="submit" class="btn btn-outline btn-sm">${btnLabel}</button>
               </form>
             `

@@ -221,11 +221,11 @@
       return;
     }
     if (!sex || !regionPeru || !primaryGoal) {
-      showError('Completa sexo, región del Perú y tu objetivo principal.');
+      showError('Completa sexo, zona/clima y tu objetivo principal.');
       return;
     }
     if (!acceptedConsent) {
-      showError('Debes confirmar el consentimiento informado (Ley N.° 29733) para continuar.');
+      showError('Debes confirmar el consentimiento informado de privacidad para continuar.');
       return;
     }
 
