@@ -174,6 +174,25 @@
           ? `Vence: ${new Date(u.subscriptionExpiresAt).toLocaleDateString('es-PE')}`
           : 'Sin vencimiento';
 
+        const days = typeof u.inactiveDays === 'number' ? u.inactiveDays : 0;
+        let inactivityHtml = '';
+        if (u.neverChatted) {
+          const cls = days >= 3 ? 'badge-AMARILLO' : 'badge-neutral';
+          const label =
+            days === 0
+              ? 'Sin mensajes aún (hoy)'
+              : `Sin escribir (${days} ${days === 1 ? 'día' : 'días'})`;
+          inactivityHtml = `<div style="margin-top:6px"><span class="badge ${cls}">${label}</span></div>`;
+        } else if (days >= 7) {
+          inactivityHtml = `<div style="margin-top:6px"><span class="badge badge-ROJO">Inactivo: ${days} días</span></div>`;
+        } else if (days >= 3) {
+          inactivityHtml = `<div style="margin-top:6px"><span class="badge badge-AMARILLO">Inactivo: ${days} días</span></div>`;
+        } else {
+          const label =
+            days === 0 ? 'Último chat: hoy' : days === 1 ? 'Último chat: ayer' : `Último chat: hace ${days} días`;
+          inactivityHtml = `<div style="margin-top:6px; font-size:0.78rem; color: var(--muted)">${label}</div>`;
+        }
+
         return `
           <tr>
             <td>
@@ -195,6 +214,7 @@
             <td>
               <strong>${u.quotaUsed} / ${u.quotaLimit}</strong> (${u.usagePercent}%)
               <div class="mini-bar"><div class="mini-fill ${barClass}" style="width:${pctWidth}%"></div></div>
+              ${inactivityHtml}
               ${
                 u.isOverQuota
                   ? '<span class="badge badge-ROJO" style="margin-top:5px">EXCEDIDO</span>'

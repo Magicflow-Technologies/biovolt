@@ -63,6 +63,7 @@ export interface AdminUserRow {
   currentGoals: string | null;
   baselineConditions: string[];
   confirmedLabFlags: string[];
+  lastUserMessageAt?: string | null;
 }
 
 export interface AdminOverviewData {
@@ -111,7 +112,7 @@ export class SupabaseAdminStore implements AdminStore {
   constructor(private readonly supabase: AppSupabaseClient) {}
 
   async listUsersWithProfiles(): Promise<AdminUserRow[]> {
-    const [usersRes, profilesRes, flagsRes] = await Promise.all([
+    const [usersRes, profilesRes, flagsRes, lastMsgsRes] = await Promise.all([
       this.supabase.from('users').select('*').order('updated_at', { ascending: false }).limit(500),
       this.supabase
         .from('biological_profiles')
@@ -120,11 +121,18 @@ export class SupabaseAdminStore implements AdminStore {
         .from('user_lab_flags')
         .select('user_id, flag_code')
         .eq('confirmed_by_user', true),
+      this.supabase
+        .from('conversation_messages')
+        .select('user_id, created_at')
+        .eq('role', 'user')
+        .order('created_at', { ascending: false })
+        .limit(2000),
     ]);
 
     if (usersRes.error) throw new Error(usersRes.error.message);
     if (profilesRes.error) throw new Error(profilesRes.error.message);
     if (flagsRes.error) throw new Error(flagsRes.error.message);
+    if (lastMsgsRes.error) throw new Error(lastMsgsRes.error.message);
 
     const profileByUser = new Map<
       string,
@@ -155,6 +163,14 @@ export class SupabaseAdminStore implements AdminStore {
       flagsByUser.set(uid, list);
     }
 
+    const lastMsgByUser = new Map<string, string>();
+    for (const m of lastMsgsRes.data ?? []) {
+      const uid = String(m.user_id);
+      if (!lastMsgByUser.has(uid) && m.created_at) {
+        lastMsgByUser.set(uid, String(m.created_at));
+      }
+    }
+
     return ((usersRes.data ?? []) as UserRecord[]).map((user) => {
       const prof = profileByUser.get(user.id);
       return {
@@ -164,6 +180,7 @@ export class SupabaseAdminStore implements AdminStore {
         currentGoals: prof?.current_goals ?? null,
         baselineConditions: prof?.baseline_conditions ?? [],
         confirmedLabFlags: flagsByUser.get(user.id) ?? [],
+        lastUserMessageAt: lastMsgByUser.get(user.id) ?? null,
       };
     });
   }
@@ -306,6 +323,11 @@ function enrichUserQuota(
       : limits.basico;
   const quotaUsed = isLead ? row.user.lead_message_count : row.user.monthly_message_count;
   const usagePercent = Math.round((quotaUsed / Math.max(1, quotaLimit)) * 100);
+  const lastUserMessageAt = row.lastUserMessageAt ?? null;
+  const refDateMs = Date.parse(lastUserMessageAt ?? row.user.created_at);
+  const inactiveDays = Number.isNaN(refDateMs)
+    ? 0
+    : Math.max(0, Math.floor((Date.now() - refDateMs) / 86_400_000));
 
   return {
     id: row.user.id,
@@ -324,6 +346,9 @@ function enrichUserQuota(
     usagePercent,
     isNearQuota: usagePercent >= 80 && usagePercent < 100,
     isOverQuota: usagePercent >= 100,
+    lastUserMessageAt,
+    neverChatted: !lastUserMessageAt,
+    inactiveDays,
     regionPeru: row.regionPeru,
     age: row.age,
     currentGoals: row.currentGoals,
