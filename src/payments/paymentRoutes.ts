@@ -19,6 +19,13 @@ import {
   type MercadoPagoGateway,
   type PaymentPlanCode,
 } from './mercadoPago.js';
+import type { PayPalGateway } from './paypal.js';
+import {
+  detectVisitorCountryCode,
+  getPlansForTier,
+  getUsdAmountForPlan,
+  resolvePricingTier,
+} from './pricingTier.js';
 
 const createCheckoutSchema = z.object({
   planCode: z.enum(['BASICO_MENSUAL', 'BASICO_TRIMESTRAL', 'FAMILIAR_MENSUAL']),
@@ -26,10 +33,14 @@ const createCheckoutSchema = z.object({
 
 export interface PaymentStore {
   findUserById(userId: string): Promise<UserRecord | null>;
+  getUserCountry?(userId: string): Promise<string | null>;
   recordPendingPreference(input: {
     userId: string;
     planCode: PaymentPlanCode;
     amountPen: number;
+    amountUsd?: number | null;
+    provider?: 'MERCADO_PAGO' | 'PAYPAL';
+    currency?: 'PEN' | 'USD';
     durationDays: number;
     mpPreferenceId: string;
   }): Promise<void>;
@@ -38,6 +49,9 @@ export interface PaymentStore {
     userId: string;
     planCode: PaymentPlanCode;
     amountPen: number;
+    amountUsd?: number | null;
+    provider?: 'MERCADO_PAGO' | 'PAYPAL';
+    currency?: 'PEN' | 'USD';
     durationDays: number;
     mpPaymentId: string;
     status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'IN_PROCESS' | 'REFUNDED' | 'CHARGED_BACK';
@@ -65,10 +79,23 @@ export class SupabasePaymentStore implements PaymentStore {
     return data as UserRecord | null;
   }
 
+  async getUserCountry(userId: string): Promise<string | null> {
+    const { data, error } = await this.supabase
+      .from('biological_profiles')
+      .select('country')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) return null;
+    return (data?.country as string | null) ?? null;
+  }
+
   async recordPendingPreference(input: {
     userId: string;
     planCode: PaymentPlanCode;
     amountPen: number;
+    amountUsd?: number | null;
+    provider?: 'MERCADO_PAGO' | 'PAYPAL';
+    currency?: 'PEN' | 'USD';
     durationDays: number;
     mpPreferenceId: string;
   }): Promise<void> {
@@ -76,6 +103,9 @@ export class SupabasePaymentStore implements PaymentStore {
       user_id: input.userId,
       plan_code: input.planCode,
       amount_pen: input.amountPen,
+      amount_usd: input.amountUsd ?? null,
+      provider: input.provider ?? 'MERCADO_PAGO',
+      currency: input.currency ?? 'PEN',
       duration_days: input.durationDays,
       mp_preference_id: input.mpPreferenceId,
       status: 'PENDING',
@@ -99,6 +129,9 @@ export class SupabasePaymentStore implements PaymentStore {
     userId: string;
     planCode: PaymentPlanCode;
     amountPen: number;
+    amountUsd?: number | null;
+    provider?: 'MERCADO_PAGO' | 'PAYPAL';
+    currency?: 'PEN' | 'USD';
     durationDays: number;
     mpPaymentId: string;
     status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'IN_PROCESS' | 'REFUNDED' | 'CHARGED_BACK';
@@ -111,6 +144,9 @@ export class SupabasePaymentStore implements PaymentStore {
         user_id: input.userId,
         plan_code: input.planCode,
         amount_pen: input.amountPen,
+        amount_usd: input.amountUsd ?? null,
+        provider: input.provider ?? 'MERCADO_PAGO',
+        currency: input.currency ?? 'PEN',
         duration_days: input.durationDays,
         mp_payment_id: input.mpPaymentId,
         status: input.status,
@@ -121,7 +157,7 @@ export class SupabasePaymentStore implements PaymentStore {
       { onConflict: 'mp_payment_id' }
     );
     if (error) {
-      throw new Error(`Error actualizando estado de pago MP: ${error.message}`);
+      throw new Error(`Error actualizando estado de pago: ${error.message}`);
     }
   }
 
@@ -176,6 +212,7 @@ export class SupabasePaymentStore implements PaymentStore {
 
 export interface PaymentRoutesOptions {
   gateway: MercadoPagoGateway;
+  paypalGateway?: PayPalGateway;
   store: PaymentStore;
   whatsappProvider: Pick<WhatsAppProvider, 'sendTextMessage'>;
   sessionSecret: string;
@@ -237,25 +274,38 @@ export function registerPaymentRoutes(app: FastifyInstance, options: PaymentRout
     return reply.redirect('/app#pagos');
   });
 
-  // Catálogo público de planes para landing y /app
-  app.get('/api/payments/plans', async () => ({
-    configured: options.gateway.isConfigured(),
-    plans: Object.values(PAYMENT_PLANS),
-  }));
+  // Catálogo público de planes con detección automática de región (LATAM PEN vs EE.UU./Canadá/Europa USD)
+  app.get('/api/payments/plans', async (req: FastifyRequest) => {
+    const query = req.query as Record<string, string | undefined>;
+    const ipCountryCode = await detectVisitorCountryCode(req);
+    const tier = resolvePricingTier({
+      ipCountryCode,
+      timeZone: query.tz,
+      previewOverride: query.tier,
+    });
+    const plans = getPlansForTier(tier);
+    const paypalConfigured = Boolean(options.paypalGateway?.isConfigured());
+    const mercadoPagoConfigured = options.gateway.isConfigured();
 
-  // Crear preferencia de pago Checkout Pro para usuario autenticado en /app
+    return {
+      tier,
+      detectedCountryCode: ipCountryCode,
+      currency: tier === 'TIER1_USD' ? 'USD' : 'PEN',
+      provider: tier === 'TIER1_USD' ? 'PAYPAL' : 'MERCADO_PAGO',
+      configured: tier === 'TIER1_USD' ? paypalConfigured : mercadoPagoConfigured,
+      mercadoPagoConfigured,
+      paypalConfigured,
+      plans,
+    };
+  });
+
+  // Crear checkout (Mercado Pago PEN para LATAM; PayPal USD para EE. UU., Canadá y Europa)
   app.post('/api/payments/create-checkout', async (req: FastifyRequest, reply: FastifyReply) => {
     const cookieVal = getCookieFromRequest(req, USER_SESSION_COOKIE);
     const session = verifySessionToken(cookieVal, options.sessionSecret, 'user');
     if (!session) {
       return reply.code(401).send({
         error: 'Inicia sesión en tu perfil (/app) para generar tu enlace de pago.',
-      });
-    }
-
-    if (!options.gateway.isConfigured()) {
-      return reply.code(503).send({
-        error: 'La pasarela de pagos Mercado Pago aún no está activada en el servidor.',
       });
     }
 
@@ -278,6 +328,70 @@ export function registerPaymentRoutes(app: FastifyInstance, options: PaymentRout
     }
 
     const plan = PAYMENT_PLANS[parsed.data.planCode];
+    const userCountry = options.store.getUserCountry
+      ? await options.store.getUserCountry(user.id)
+      : null;
+    const ipCountryCode = await detectVisitorCountryCode(req);
+    const tier = resolvePricingTier({
+      userCountry,
+      phoneNumber: user.phone_number,
+      ipCountryCode,
+    });
+
+    // Flujo TIER1_USD (EE. UU., Canadá y Europa) -> PayPal Orders API v2 en USD exactos ($15 / $42 / $30)
+    if (tier === 'TIER1_USD') {
+      if (!options.paypalGateway || !options.paypalGateway.isConfigured()) {
+        return reply.code(503).send({
+          error:
+            'Los pagos internacionales en USD con PayPal estarán activos muy pronto. Escríbenos a soporte para activar tu acceso mientras terminamos la configuración.',
+        });
+      }
+
+      const amountUsd = getUsdAmountForPlan(plan.code);
+      try {
+        const order = await options.paypalGateway.createOrder({
+          userId: user.id,
+          planCode: plan.code,
+          title: `BioVolt — ${plan.title}`,
+          description: `${plan.scopeLabel} (${plan.durationDays} días)`,
+          amountUsd,
+          appPublicUrl: options.appPublicUrl,
+        });
+
+        await options.store.recordPendingPreference({
+          userId: user.id,
+          planCode: plan.code,
+          amountPen: 0,
+          amountUsd,
+          provider: 'PAYPAL',
+          currency: 'USD',
+          durationDays: plan.durationDays,
+          mpPreferenceId: order.orderId,
+        });
+
+        return reply.code(200).send({
+          provider: 'PAYPAL',
+          currency: 'USD',
+          amountUsd,
+          checkoutUrl: order.approveUrl,
+          orderId: order.orderId,
+          isSandbox: order.isSandbox,
+          plan,
+        });
+      } catch (err) {
+        req.log.error({ err, userId: user.id, planCode: plan.code }, 'Error creando orden PayPal');
+        return reply.code(500).send({
+          error: 'No pudimos iniciar el checkout con PayPal en este momento. Intenta en unos segundos.',
+        });
+      }
+    }
+
+    // Flujo LATAM -> Mercado Pago Checkout Pro en PEN
+    if (!options.gateway.isConfigured()) {
+      return reply.code(503).send({
+        error: 'La pasarela de pagos Mercado Pago aún no está activada en el servidor.',
+      });
+    }
 
     try {
       const pref = await options.gateway.createCheckoutPreference({
@@ -292,11 +406,16 @@ export function registerPaymentRoutes(app: FastifyInstance, options: PaymentRout
         userId: user.id,
         planCode: plan.code,
         amountPen: plan.amountPen,
+        amountUsd: null,
+        provider: 'MERCADO_PAGO',
+        currency: 'PEN',
         durationDays: plan.durationDays,
         mpPreferenceId: pref.preferenceId,
       });
 
       return reply.code(200).send({
+        provider: 'MERCADO_PAGO',
+        currency: 'PEN',
         checkoutUrl: pref.checkoutUrl,
         preferenceId: pref.preferenceId,
         isSandbox: pref.isSandbox,
@@ -307,6 +426,98 @@ export function registerPaymentRoutes(app: FastifyInstance, options: PaymentRout
       return reply.code(500).send({
         error: 'No pudimos generar el enlace de pago en este momento. Intenta en unos segundos.',
       });
+    }
+  });
+
+  // Retorno oficial de PayPal tras aprobación del comprador (?token=<orderId>)
+  app.get('/api/payments/paypal/return', async (req: FastifyRequest, reply: FastifyReply) => {
+    const query = req.query as Record<string, string | undefined>;
+    const orderId = (query.token ?? '').trim();
+    const fallbackPlan = query.plan ?? '';
+
+    if (!orderId || !options.paypalGateway || !options.paypalGateway.isConfigured()) {
+      return reply.redirect(`/app?payment=failure&plan=${encodeURIComponent(fallbackPlan)}#pagos`);
+    }
+
+    try {
+      const captured = await options.paypalGateway.captureOrder(orderId);
+      const parsedRef = parseExternalReference(captured.customId);
+      if (!parsedRef) {
+        req.log.warn({ orderId, customId: captured.customId }, 'Orden PayPal sin custom_id válido');
+        return reply.redirect('/app?payment=failure#pagos');
+      }
+
+      const plan = PAYMENT_PLANS[parsedRef.planCode];
+      const expectedUsd = getUsdAmountForPlan(plan.code);
+      const paymentRecordId = `pp_${captured.captureId}`;
+
+      if (captured.status === 'COMPLETED' && captured.amountUsd >= expectedUsd) {
+        const alreadyApproved = await options.store.hasApprovedPayment(paymentRecordId);
+        if (!alreadyApproved) {
+          await options.store.upsertPaymentStatus({
+            userId: parsedRef.userId,
+            planCode: plan.code,
+            amountPen: 0,
+            amountUsd: captured.amountUsd,
+            provider: 'PAYPAL',
+            currency: 'USD',
+            durationDays: plan.durationDays,
+            mpPaymentId: paymentRecordId,
+            status: 'APPROVED',
+            paymentMethod: 'paypal',
+            approvedAt: captured.approvedAt,
+            rawMetadata: {
+              orderId: captured.orderId,
+              captureId: captured.captureId,
+              currency: captured.currencyCode,
+              payerEmail: captured.payerEmail,
+            },
+          });
+
+          const activatedUser = await options.store.activateUserSubscription({
+            userId: parsedRef.userId,
+            dbPlanType: plan.dbPlanType,
+            durationDays: plan.durationDays,
+          });
+
+          if (plan.dbPlanType === 'PLAN_FAMILIAR' && options.familyService) {
+            try {
+              await options.familyService.activateOrRenewFamilyGroupForOwner({
+                ownerUserId: activatedUser.id,
+                durationDays: plan.durationDays,
+              });
+            } catch (famErr) {
+              req.log.error(
+                { err: famErr, userId: activatedUser.id },
+                'Pago PayPal Plan Familiar aprobado pero falló sincronización de family_groups'
+              );
+            }
+          }
+
+          try {
+            const extraFamilyHint =
+              plan.dbPlanType === 'PLAN_FAMILIAR'
+                ? `\n\n👨‍👩‍👦 Como titular del *Plan Familiar*, ya puedes agregar o gestionar tus 2 acompañantes desde tu portal web (${options.appPublicUrl.replace(/\/$/, '')}/app#pagos).`
+                : '';
+            await options.whatsappProvider.sendTextMessage(
+              activatedUser.phone_number,
+              `¡Pago confirmado con PayPal, ${activatedUser.full_name ?? ''}! 🎉\n\nTu *${plan.title}* ($${expectedUsd} USD · ${plan.durationDays} días) en *BioVolt* ya está activo.${extraFamilyHint}\n\nEscríbeme *"Listo para empezar"* por aquí cuando quieras iniciar o continuar tu plan personalizado.`
+            );
+          } catch (waErr) {
+            req.log.error(
+              { err: waErr, userId: activatedUser.id },
+              'Pago PayPal activado pero no se pudo enviar confirmación WhatsApp'
+            );
+          }
+        }
+
+        return reply.redirect(`/app?payment=success&plan=${encodeURIComponent(plan.code)}#pagos`);
+      }
+
+      return reply.redirect(`/app?payment=pending&plan=${encodeURIComponent(plan.code)}#pagos`);
+    } catch (err) {
+      req.log.error({ err, orderId }, 'Error capturando orden PayPal');
+      return reply.redirect(`/app?payment=failure&plan=${encodeURIComponent(fallbackPlan)}#pagos`);
     }
   });
 

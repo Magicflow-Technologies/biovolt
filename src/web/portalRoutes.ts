@@ -10,6 +10,11 @@ import {
   normalizePeruPhoneNumber,
   type FamilyPlanService,
 } from '../family/familyPlanService.js';
+import {
+  detectVisitorCountryCode,
+  getPlansForTier,
+  resolvePricingTier,
+} from '../payments/pricingTier.js';
 import { buildPersonalizedCuriousFacts } from './curiousFacts.js';
 import {
   clearSessionCookie,
@@ -48,6 +53,9 @@ export interface PortalPaymentItem {
   id: string;
   planCode: string;
   amountPen: number;
+  amountUsd?: number | null;
+  currency?: 'PEN' | 'USD';
+  provider?: string;
   durationDays: number;
   status: string;
   paymentMethod: string | null;
@@ -186,7 +194,7 @@ export class SupabasePortalStore implements PortalStore {
     try {
       const { data, error } = await this.supabase
         .from('payments')
-        .select('id, plan_code, amount_pen, duration_days, status, payment_method, created_at, approved_at')
+        .select('id, plan_code, amount_pen, amount_usd, currency, provider, duration_days, status, payment_method, created_at, approved_at')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
         .limit(20);
@@ -197,6 +205,9 @@ export class SupabasePortalStore implements PortalStore {
         id: String(row.id),
         planCode: String(row.plan_code),
         amountPen: Number(row.amount_pen ?? 0),
+        amountUsd: row.amount_usd !== null && row.amount_usd !== undefined ? Number(row.amount_usd) : null,
+        currency: row.currency === 'USD' ? 'USD' : 'PEN',
+        provider: row.provider ? String(row.provider) : 'MERCADO_PAGO',
         durationDays: Number(row.duration_days ?? 30),
         status: String(row.status),
         paymentMethod: row.payment_method ? String(row.payment_method) : null,
@@ -367,6 +378,14 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
       ? Math.max(0, Math.ceil((new Date(user.next_evaluation_at).getTime() - nowMs) / 86_400_000))
       : null;
 
+    const ipCountryCode = await detectVisitorCountryCode(req);
+    const pricingTier = resolvePricingTier({
+      userCountry: profile.country,
+      phoneNumber: user.phone_number,
+      ipCountryCode,
+    });
+    const pricingPlans = getPlansForTier(pricingTier);
+
     const botDigits = options.whatsappBotNumber.replace(/\D/g, '');
 
     return reply.code(200).send({
@@ -421,6 +440,12 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
       curiousFacts,
       payments,
       family,
+      pricing: {
+        tier: pricingTier,
+        currency: pricingTier === 'TIER1_USD' ? 'USD' : 'PEN',
+        provider: pricingTier === 'TIER1_USD' ? 'PAYPAL' : 'MERCADO_PAGO',
+        plans: pricingPlans,
+      },
       whatsappUrl: botDigits ? `https://wa.me/${botDigits}` : null,
     });
   });

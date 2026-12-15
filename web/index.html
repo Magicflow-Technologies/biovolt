@@ -134,7 +134,7 @@
 
             <div class="hero-actions">
               <a href="#registro" class="btn btn-primary btn-lg">Quiero empezar a bajar de peso (2 min)</a>
-              <a href="#planes" class="btn btn-ghost btn-lg">Ver planes desde S/ 30/mes</a>
+              <a id="heroPlansBtn" href="#planes" class="btn btn-ghost btn-lg">Ver planes desde S/ 30/mes</a>
             </div>
           </div>
 
@@ -394,7 +394,7 @@
       <section id="planes" class="section">
         <div class="container">
           <div class="section-head">
-            <span class="eyebrow">Planes transparentes · Pago seguro con Mercado Pago y Yape</span>
+            <span id="pricingEyebrow" class="eyebrow">Planes transparentes · Pago seguro con Mercado Pago</span>
             <h2>Elige el plan que mejor se adapta a tu ritmo</h2>
             <p>
               Sin contratos forzosos ni letras pequeñas. Empieza con tu filtro de seguridad gratuito
@@ -409,7 +409,7 @@
               <h3>Básico Mensual</h3>
               <div class="price-amount">
                 <strong id="planBasicoPrice">S/ 30</strong>
-                <span class="price-unit">/ mes · ~$9 USD</span>
+                <span id="planBasicoUnit" class="price-unit">/ mes · ~$9 USD</span>
               </div>
               <div class="price-subnote">Entrada sin compromiso</div>
               <p class="price-desc">
@@ -427,14 +427,14 @@
 
             <!-- Plan 2: Básico Trimestral (Recomendado) -->
             <article class="price-card price-featured">
-              <div class="price-badge">⭐ Recomendado · Ahorra S/ 15 (17 %)</div>
+              <div id="planTrimestralBadge" class="price-badge">⭐ Recomendado · Ahorra S/ 15 (17 %)</div>
               <div class="price-kicker">1 número de WhatsApp · 90 días</div>
               <h3>Básico Trimestral</h3>
               <div class="price-amount">
-                <strong>S/ 75</strong>
-                <span class="price-unit">/ 3 meses · ~$22 USD</span>
+                <strong id="planTrimestralPrice">S/ 75</strong>
+                <span id="planTrimestralUnit" class="price-unit">/ 3 meses · ~$22 USD</span>
               </div>
-              <div class="price-subnote price-save">Equivale a S/ 25 al mes</div>
+              <div id="planTrimestralSubnote" class="price-subnote price-save">Equivale a S/ 25 al mes</div>
               <p class="price-desc">
                 El tiempo real que necesita tu cuerpo para desinflamar, bajar grasa y consolidar
                 hábitos sin rebote.
@@ -443,22 +443,22 @@
                 <li>✓ Todo lo incluido en el Plan Básico durante 90 días</li>
                 <li>✓ Seguimiento continuo de Fase 1 a Fase 2</li>
                 <li>✓ Historial de evolución de peso, cintura y energía</li>
-                <li>✓ Ahorro directo de S/ 15 frente al pago mes a mes</li>
-                <li>✓ Un solo pago seguro con Mercado Pago o Yape</li>
+                <li id="planTrimestralSaveItem">✓ Ahorro directo frente al pago mes a mes</li>
+                <li id="planTrimestralPayItem">✓ Un solo pago seguro con activación instantánea</li>
               </ul>
-              <a href="#registro" class="btn btn-primary btn-block">Empezar Trimestral (S/ 75)</a>
+              <a id="planTrimestralCta" href="#registro" class="btn btn-primary btn-block">Empezar Trimestral (S/ 75)</a>
             </article>
 
             <!-- Plan 3: Familiar Mensual -->
             <article class="price-card">
-              <div class="price-badge price-badge-soft">Ahorra S/ 21/mes (23 %)</div>
+              <div id="planFamiliarBadge" class="price-badge price-badge-soft">Ahorra S/ 21/mes (23 %)</div>
               <div class="price-kicker">Hasta 3 números independientes</div>
               <h3>Familiar Mensual</h3>
               <div class="price-amount">
                 <strong id="planFamiliarPrice">S/ 69</strong>
-                <span class="price-unit">/ mes · ~$19 USD</span>
+                <span id="planFamiliarUnit" class="price-unit">/ mes · ~$19 USD</span>
               </div>
-              <div class="price-subnote price-save">Solo S/ 23 por persona al mes</div>
+              <div id="planFamiliarSubnote" class="price-subnote price-save">Solo S/ 23 por persona al mes</div>
               <p class="price-desc">
                 Acompaña a tu pareja o padres cuidando que cada integrante tenga su propia ficha
                 biológica privada.
@@ -473,7 +473,7 @@
             </article>
           </div>
 
-          <div class="payment-trust-bar">
+          <div id="paymentTrustBar" class="payment-trust-bar">
             <span>🔒 Pagos procesados con <strong>Mercado Pago</strong></span>
             <span>·</span>
             <span>Tarjetas Visa / Mastercard</span>
@@ -621,6 +621,7 @@
                       <option value="Paraguay">Paraguay</option>
                       <option value="España">España</option>
                       <option value="Estados Unidos">Estados Unidos</option>
+                      <option value="Canadá">Canadá</option>
                       <option value="Otro país">Otro país</option>
                     </select>
                   </div>

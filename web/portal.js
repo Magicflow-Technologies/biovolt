@@ -313,6 +313,10 @@
         .map((p) => {
           const statusClass =
             p.status === 'APPROVED' ? 'tag-mint' : p.status === 'PENDING' ? 'tag-warn' : 'tag';
+          const amountLabel =
+            p.currency === 'USD'
+              ? `$${Number(p.amountUsd ?? 0).toFixed(2)} USD`
+              : `S/ ${Number(p.amountPen ?? 0).toFixed(2)}`;
           return `
             <div class="payment-row">
               <div>
@@ -324,7 +328,7 @@
                 </div>
               </div>
               <div style="text-align: right">
-                <strong>S/ ${Number(p.amountPen).toFixed(2)}</strong>
+                <strong>${amountLabel}</strong>
                 <div style="margin-top: 3px"><span class="tag ${statusClass}">${escapeHtml(p.status)}</span></div>
               </div>
             </div>
@@ -333,9 +337,47 @@
         .join('');
     }
 
+    renderPortalPricing(data.pricing);
     renderFamilySection(data.family);
 
     switchTab(resolveInitialTab());
+  }
+
+  function renderPortalPricing(pricing) {
+    if (!pricing || !Array.isArray(pricing.plans) || pricing.plans.length === 0) return;
+    const eyebrow = document.getElementById('billingProviderEyebrow');
+    if (eyebrow) {
+      eyebrow.textContent =
+        pricing.provider === 'PAYPAL'
+          ? 'PayPal · Pago internacional en USD'
+          : 'Mercado Pago · Tarjetas · Billeteras digitales';
+    }
+    const grid = document.getElementById('portalPricingGrid');
+    if (!grid) return;
+
+    grid.innerHTML = pricing.plans
+      .map((plan) => {
+        const featuredCls = plan.recommended ? 'price-card price-featured' : 'price-card';
+        const btnCls = plan.recommended ? 'btn btn-primary btn-block mp-pay-btn' : 'btn btn-outline btn-block mp-pay-btn';
+        const badgeHtml = plan.savingsBadge
+          ? `<div class="price-badge ${plan.recommended ? '' : 'price-badge-soft'}">${escapeHtml(plan.savingsBadge)}</div>`
+          : '';
+        return `
+          <article class="${featuredCls}" style="padding: 20px; transform: none">
+            ${badgeHtml}
+            <div class="price-kicker">${escapeHtml(plan.scopeLabel)}</div>
+            <h4 style="margin: 0 0 6px; font-size: 1.06rem">${escapeHtml(plan.title)}</h4>
+            <div class="price-amount" style="font-size: 1.48rem">
+              <strong>${escapeHtml(plan.priceDisplay)}</strong><span class="price-unit">${escapeHtml(plan.unitDisplay)}</span>
+            </div>
+            <p class="price-desc" style="margin-bottom: 14px">${escapeHtml(plan.subnote)}</p>
+            <button type="button" class="${btnCls}" data-plan="${escapeHtml(plan.code)}">
+              ${escapeHtml(plan.buttonLabel)}
+            </button>
+          </article>
+        `;
+      })
+      .join('');
   }
 
   function showFamilyMsg(text, isError) {
@@ -582,7 +624,7 @@
     if (billingError) billingError.hidden = true;
     const originalText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Abriendo Mercado Pago…';
+    btn.textContent = 'Abriendo pasarela de pago…';
 
     try {
       const res = await fetch('/api/payments/create-checkout', {

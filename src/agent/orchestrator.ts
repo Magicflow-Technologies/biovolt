@@ -4,6 +4,7 @@ import type { LabFlagRepository } from '../db/repositories/labFlagRepository.js'
 import type { ProfileRepository } from '../db/repositories/profileRepository.js';
 import type { UserRepository } from '../db/repositories/userRepository.js';
 import type { MediaType, RouterUrgency } from '../db/types.js';
+import { isTier1PhoneNumber, resolvePricingTier } from '../payments/pricingTier.js';
 import type { ConversationalLlmClient } from './deepseekClient.js';
 import type {
   EphemeralLabExtractionResult,
@@ -84,8 +85,23 @@ function buildUnregisteredWelcomeMessage(options: {
   webRegistrationUrl: string;
   planBasicoPriceLabel: string;
   planFamiliarPriceLabel: string;
+  isTier1Usd?: boolean;
 }): string {
   const greeting = options.fullName ? `¡Hola, ${options.fullName}!` : '¡Hola!';
+  const plansBlock = options.isTier1Usd
+    ? [
+        '*Planes disponibles (PayPal · Tarjetas internacionales):*',
+        '• *Básico Mensual:* $15 USD / mes (1 número · sin compromiso).',
+        '• *Básico Trimestral (Recomendado):* $42 USD / 3 meses ($14 USD/mes).',
+        '• *Familiar Mensual:* $30 USD / mes (hasta 3 números independientes · $10 USD c/u).',
+      ]
+    : [
+        '*Planes disponibles (Mercado Pago · Tarjetas · Billeteras):*',
+        `• *Básico Mensual:* ${options.planBasicoPriceLabel} (1 número · sin compromiso).`,
+        '• *Básico Trimestral (Recomendado):* S/ 75 / 3 meses (S/ 25/mes · ahorra 17 %).',
+        `• *Familiar Mensual:* ${options.planFamiliarPriceLabel}.`,
+      ];
+
   return [
     `${greeting} Qué gusto saludarte. 👋`,
     'Soy tu acompañante diario de nutrición y hábitos biológicos por WhatsApp. Por seguridad (para conocer tu punto de partida y no cruzar datos), primero necesitamos que completes tu registro inicial en nuestra web.',
@@ -93,10 +109,7 @@ function buildUnregisteredWelcomeMessage(options: {
     `1️⃣ Ingresa aquí y completa tu filtro inicial (2 min): ${options.webRegistrationUrl}`,
     '2️⃣ Revisa tu resultado del semáforo de seguridad y elige tu plan.',
     '3️⃣ Vuelve a escribirme por este mismo WhatsApp y arrancamos tu acompañamiento.',
-    '*Planes disponibles (Mercado Pago · Yape · Tarjetas):*',
-    `• *Básico Mensual:* ${options.planBasicoPriceLabel} (1 número · sin compromiso).`,
-    '• *Básico Trimestral (Recomendado):* S/ 75 / 3 meses (S/ 25/mes · ahorra 17 %).',
-    `• *Familiar Mensual:* ${options.planFamiliarPriceLabel}.`,
+    ...plansBlock,
   ].join('\n\n');
 }
 
@@ -175,11 +188,14 @@ export class AgentOrchestrator {
     const requireWebRegistration = this.deps.config.requireWebRegistration ?? false;
     const webRegistrationUrl =
       this.deps.config.webRegistrationUrl ?? 'https://biovolt.dashbportal.com/registro';
-    const planBasicoPriceLabel =
-      this.deps.config.planBasicoPriceLabel ?? 'S/ 30 al mes (~$9 USD)';
-    const planFamiliarPriceLabel =
-      this.deps.config.planFamiliarPriceLabel ??
-      'Plan Familiar (hasta 3 números independientes)';
+    const isTier1Phone = isTier1PhoneNumber(input.phoneNumber);
+    const planBasicoPriceLabel = isTier1Phone
+      ? '$15 USD / mes'
+      : (this.deps.config.planBasicoPriceLabel ?? 'S/ 30 al mes (~$9 USD)');
+    const planFamiliarPriceLabel = isTier1Phone
+      ? '$30 USD / mes (hasta 3 números · $10 USD c/u)'
+      : (this.deps.config.planFamiliarPriceLabel ??
+        'Plan Familiar (hasta 3 números independientes)');
 
     let user = await this.deps.userRepo.findByPhone(input.phoneNumber);
 
@@ -211,6 +227,7 @@ export class AgentOrchestrator {
           webRegistrationUrl,
           planBasicoPriceLabel,
           planFamiliarPriceLabel,
+          isTier1Usd: isTier1Phone,
         }),
         loadedPrimarySkills: [],
         loadedSecondarySkills: [],
@@ -271,14 +288,23 @@ export class AgentOrchestrator {
     if (user.status === 'LEAD') {
       if (user.lead_message_count >= this.deps.config.leadMaxMessages) {
         const paymentLink = this.buildDirectPaymentUrl(user.id);
-        const priceLabel =
-          this.deps.config.planBasicoPriceLabel ?? 'S/ 30 / mes (~$9 USD)';
+        const userTier = resolvePricingTier({
+          userCountry: profile.country,
+          phoneNumber: user.phone_number,
+        });
         const greetingName = user.full_name ? `, ${user.full_name}` : '';
-        const leadCapMsg = [
-          `Hola${greetingName} 👋 Completaste tus ${this.deps.config.leadMaxMessages} mensajes de diagnóstico inicial en *BioVolt*.`,
-          `Para abrir tu *Ficha Biológica Viva* y continuar con tu acompañamiento 24/7, elige tu plan (desde *${priceLabel}*, Trimestral *S/ 75* ahorrando 17 %, o Familiar *S/ 69*) y paga directo sin iniciar sesión aquí:\n${paymentLink}`,
-          'Apenas se apruebe tu pago con Mercado Pago o Yape, activamos tu Día 1 automáticamente.',
-        ].join('\n\n');
+        const leadCapMsg =
+          userTier === 'TIER1_USD'
+            ? [
+                `Hola${greetingName} 👋 Completaste tus ${this.deps.config.leadMaxMessages} mensajes de diagnóstico inicial en *BioVolt*.`,
+                `Para abrir tu *Ficha Biológica Viva* y continuar con tu acompañamiento 24/7, elige tu plan (*Básico $15 USD/mes*, *Trimestral $42 USD/3 meses* o *Familiar $30 USD/mes* para 3 números) y paga directo con PayPal aquí:\n${paymentLink}`,
+                'Apenas se confirme tu pago, activamos tu Día 1 automáticamente.',
+              ].join('\n\n')
+            : [
+                `Hola${greetingName} 👋 Completaste tus ${this.deps.config.leadMaxMessages} mensajes de diagnóstico inicial en *BioVolt*.`,
+                `Para abrir tu *Ficha Biológica Viva* y continuar con tu acompañamiento 24/7, elige tu plan (desde *${planBasicoPriceLabel}*, Trimestral *S/ 75* ahorrando 17 %, o Familiar *S/ 69*) y paga directo sin iniciar sesión aquí:\n${paymentLink}`,
+                'Apenas se apruebe tu pago con Mercado Pago, activamos tu Día 1 automáticamente.',
+              ].join('\n\n');
         return {
           replyText: leadCapMsg,
           loadedPrimarySkills: ['00-embudo-cierre'],

@@ -102,7 +102,61 @@
     Paraguay: 'Ej. +595 981 123 456',
     'España': 'Ej. +34 600 123 456',
     'Estados Unidos': 'Ej. +1 305 555 0199',
+    'Canadá': 'Ej. +1 416 555 0199',
   };
+
+  // Cargar precios dinámicos según región (LATAM PEN vs EE.UU./Canadá/Europa USD con PayPal)
+  async function loadDynamicLandingPricing() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      const previewTier = urlParams.get('tier') || '';
+      const qs = new URLSearchParams();
+      if (tz) qs.set('tz', tz);
+      if (previewTier) qs.set('tier', previewTier);
+      const res = await fetch(`/api/payments/plans?${qs.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.tier !== 'TIER1_USD' || !Array.isArray(data.plans)) return;
+
+      const byCode = Object.fromEntries(data.plans.map((p) => [p.code, p]));
+      const basico = byCode.BASICO_MENSUAL;
+      const trimestral = byCode.BASICO_TRIMESTRAL;
+      const familiar = byCode.FAMILIAR_MENSUAL;
+
+      const setText = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el && txt) el.textContent = txt;
+      };
+
+      if (basico) {
+        setText('heroPlansBtn', `Ver planes desde ${basico.priceDisplay} USD/mes`);
+        setText('planBasicoPrice', basico.priceDisplay);
+        setText('planBasicoUnit', basico.unitDisplay);
+      }
+      if (trimestral) {
+        setText('planTrimestralBadge', trimestral.savingsBadge);
+        setText('planTrimestralPrice', trimestral.priceDisplay);
+        setText('planTrimestralUnit', trimestral.unitDisplay);
+        setText('planTrimestralSubnote', trimestral.subnote);
+        setText('planTrimestralCta', `Empezar Trimestral (${trimestral.priceDisplay} USD)`);
+      }
+      if (familiar) {
+        setText('planFamiliarBadge', familiar.savingsBadge);
+        setText('planFamiliarPrice', familiar.priceDisplay);
+        setText('planFamiliarUnit', familiar.unitDisplay);
+        setText('planFamiliarSubnote', familiar.subnote);
+      }
+      setText('pricingEyebrow', 'Planes transparentes · Pago seguro en USD con PayPal');
+      const trustBar = document.getElementById('paymentTrustBar');
+      if (trustBar) {
+        trustBar.innerHTML =
+          '<span>🔒 Pagos procesados con <strong>PayPal</strong></span><span>·</span><span>Tarjetas internacionales Visa / Mastercard</span><span>·</span><span>Activación automática al instante</span>';
+      }
+    } catch {
+      // Fallback silencioso a los precios por defecto
+    }
+  }
+  void loadDynamicLandingPricing();
 
   function syncCountryRegionVisibility() {
     if (!countrySelect || !regionPeruGroup || !regionPeruSelect) return;

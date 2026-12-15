@@ -69,12 +69,21 @@ const envSchema = z.object({
     .string()
     .default('S/ 69 / mes (hasta 3 números · S/ 23 c/u)'),
 
-  // Mercado Pago Checkout Pro (Perú - PEN)
+  // Mercado Pago Checkout Pro (LATAM - PEN)
   MP_ACCESS_TOKEN: z.string().optional().default(''),
   MP_WEBHOOK_SECRET: z.string().optional().default(''),
   MP_SANDBOX: z
     .enum(['true', 'false'])
     .default('false')
+    .transform((v) => v === 'true'),
+
+  // PayPal Orders API v2 (EE. UU., Canadá y Europa - USD: $15 / $42 / $30)
+  // Dejar vacío hasta activar tu cuenta PayPal Developer
+  PAYPAL_CLIENT_ID: z.string().optional().default(''),
+  PAYPAL_CLIENT_SECRET: z.string().optional().default(''),
+  PAYPAL_SANDBOX: z
+    .enum(['true', 'false'])
+    .default('true')
     .transform((v) => v === 'true'),
 
   // Portal de usuario (/app) y Panel de Administración (/admin)

@@ -29,6 +29,7 @@ import {
   SupabaseWebRegistrationPersistence,
 } from './web/registerRoute.js';
 import { HttpMercadoPagoGateway } from './payments/mercadoPago.js';
+import { HttpPayPalGateway } from './payments/paypal.js';
 import { registerPaymentRoutes, SupabasePaymentStore } from './payments/paymentRoutes.js';
 import { FamilyPlanService, SupabaseFamilyPlanStore } from './family/familyPlanService.js';
 
@@ -184,9 +185,14 @@ async function bootstrap(): Promise<void> {
     leadMaxMessages: env.LEAD_MAX_MESSAGES,
   });
 
-  // 8. Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)
+  // 8. Pasarelas de Pago: Mercado Pago (LATAM PEN) + PayPal Orders v2 (EE. UU./Canadá/Europa USD)
   registerPaymentRoutes(app, {
     gateway: new HttpMercadoPagoGateway(env.MP_ACCESS_TOKEN, env.MP_SANDBOX),
+    paypalGateway: new HttpPayPalGateway(
+      env.PAYPAL_CLIENT_ID,
+      env.PAYPAL_CLIENT_SECRET,
+      env.PAYPAL_SANDBOX
+    ),
     store: new SupabasePaymentStore(supabase),
     whatsappProvider: provider,
     sessionSecret: env.SESSION_SECRET,
