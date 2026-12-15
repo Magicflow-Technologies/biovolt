@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type {
   BiologicalProfileRecord,
+  CookingMode,
   DietIntensity,
   ProfileMetricsAndMemoryPatch,
 } from '../../db/types.js';
@@ -11,6 +12,7 @@ const memoryExtractionSchema = z.object({
   waist_reference: z.string().trim().max(80).nullable().optional(),
   diet_intensity: z.enum(['ESTRICTO', 'MODERADO', 'LEVE']).nullable().optional(),
   work_routine: z.enum(['OFICINA', 'CALLE_OBRA', 'MIXTO']).nullable().optional(),
+  cooking_mode: z.enum(['OLLA_FAMILIAR', 'COCINA_SEPARADA', 'MENU_CALLE']).nullable().optional(),
   sleep_quality_score: z.number().int().min(1).max(5).nullable().optional(),
   wakes_up_3am: z.boolean().nullable().optional(),
   afternoon_energy_score: z.number().int().min(1).max(5).nullable().optional(),
@@ -25,6 +27,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
   "waist_reference": string | null,
   "diet_intensity": "ESTRICTO" | "MODERADO" | "LEVE" | null,
   "work_routine": "OFICINA" | "CALLE_OBRA" | "MIXTO" | null,
+  "cooking_mode": "OLLA_FAMILIAR" | "COCINA_SEPARADA" | "MENU_CALLE" | null,
   "sleep_quality_score": 1..5 | null,
   "wakes_up_3am": boolean | null,
   "afternoon_energy_score": 1..5 | null,
@@ -34,8 +37,9 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
 REGLAS ESTRICTAS:
 1. Solo llena los campos de métricas si el USUARIO dio o confirmó ese dato en su mensaje actual (de lo contrario devuelve null).
 2. waist_reference acepta medidas aproximadas como "4 cuartas", "4.5 palmas", "talla 34", "94 cm".
-3. NUNCA incluyas diagnósticos médicos ni valores de laboratorio crudos en conversation_summary.
-4. En conversation_summary redacta un resumen acumulativo conciso (máx. 450 caracteres) integrando lo anterior + lo nuevo: nivel elegido, insumos pendientes, comidas de los próximos 2 días ya confirmadas (desayuno/almuerzo/cena) y exactamente en qué punto quedó el hilo para retomarlo mañana.`;
+3. cooking_mode: usa "OLLA_FAMILIAR" si comparte cocina/olla en casa con su familia, "COCINA_SEPARADA" si vive solo o prepara sus comidas aparte, y "MENU_CALLE" si almuerza casi siempre menú en la calle/restaurante.
+4. NUNCA incluyas diagnósticos médicos ni valores de laboratorio crudos en conversation_summary.
+5. En conversation_summary redacta un resumen acumulativo conciso (máx. 450 caracteres) integrando lo anterior + lo nuevo: nivel elegido, modo de cocina, insumos pendientes, comidas de los próximos 2 días ya confirmadas (desayuno/almuerzo/cena) y exactamente en qué punto quedó el hilo para retomarlo mañana.`;
 
 /**
  * Extractor determinista de respaldo (0 tokens): captura peso, cintura aproximada y nivel
@@ -82,6 +86,32 @@ export function extractDeterministicMetrics(userMessage: string): ProfileMetrics
     patch.diet_intensity = intensity;
   }
 
+  // Modo de cocina (olla familiar vs. cocina separada vs. menú calle)
+  const normalizedLower = lower.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let cookingMode: CookingMode | null = null;
+  if (
+    /\b(misma\s+olla|olla\s+familiar|compart[oi](?:mos)?\s+(?:la\s+)?cocina|cocina\s+compartida|comemos\s+en\s+familia|para\s+toda\s+la\s+familia|misma\s+cocina)\b/i.test(
+      normalizedLower
+    )
+  ) {
+    cookingMode = 'OLLA_FAMILIAR';
+  } else if (
+    /\b(cocin[oa]\s+aparte|cocina\s+separada|cocin[oa]\s+solo\s+para\s+mi|vivo\s+sol[oa]|por\s+separado|casas?\s+separadas?|me\s+cocino\s+sol[oa])\b/i.test(
+      normalizedLower
+    )
+  ) {
+    cookingMode = 'COCINA_SEPARADA';
+  } else if (
+    /\b(menu\s+(?:en\s+la\s+|de\s+)calle|como\s+en\s+la\s+calle|almuerzo\s+(?:menu|en\s+la\s+calle)|restaurante\s+todos\s+los\s+dias)\b/i.test(
+      normalizedLower
+    )
+  ) {
+    cookingMode = 'MENU_CALLE';
+  }
+  if (cookingMode) {
+    patch.cooking_mode = cookingMode;
+  }
+
   return patch;
 }
 
@@ -102,6 +132,7 @@ export async function extractTurnMemoryUpdate(
       waist_reference: input.profile.waist_reference ?? null,
       diet_intensity: input.profile.diet_intensity ?? null,
       work_routine: input.profile.work_routine ?? null,
+      cooking_mode: input.profile.cooking_mode ?? null,
     },
     user_message: input.userMessage,
     assistant_reply: input.assistantReply,
@@ -116,6 +147,7 @@ export async function extractTurnMemoryUpdate(
       waist_reference: parsed.waist_reference ?? deterministic.waist_reference ?? undefined,
       diet_intensity: parsed.diet_intensity ?? deterministic.diet_intensity ?? undefined,
       work_routine: parsed.work_routine ?? undefined,
+      cooking_mode: parsed.cooking_mode ?? deterministic.cooking_mode ?? undefined,
       sleep_quality_score: parsed.sleep_quality_score ?? undefined,
       wakes_up_3am: parsed.wakes_up_3am ?? undefined,
       afternoon_energy_score: parsed.afternoon_energy_score ?? undefined,

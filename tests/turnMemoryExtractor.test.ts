@@ -36,6 +36,16 @@ describe('TurnMemoryExtractor (Peso, Cintura, Nivel y Resumen Vivo del Hilo)', (
     const res2 = extractDeterministicMetrics('Uso talla 34 de pantalón y prefiero nivel moderado');
     expect(res2.waist_reference).toBe('talla 34');
     expect(res2.diet_intensity).toBe('MODERADO');
+
+    expect(
+      extractDeterministicMetrics('En casa compartimos la misma olla con toda la familia').cooking_mode
+    ).toBe('OLLA_FAMILIAR');
+    expect(
+      extractDeterministicMetrics('Vivo solo y cocino aparte para mí').cooking_mode
+    ).toBe('COCINA_SEPARADA');
+    expect(
+      extractDeterministicMetrics('Casi siempre almuerzo menú en la calle').cooking_mode
+    ).toBe('MENU_CALLE');
   });
 
   it('genera resumen acumulativo del hilo y hace fallback seguro si el LLM falla', async () => {

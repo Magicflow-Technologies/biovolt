@@ -65,6 +65,15 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
     `- Referencia de cintura: ${input.profile.waist_reference ?? 'No registrada'}`,
     `- Nivel de alimentación acordado: ${input.profile.diet_intensity ?? 'Pendiente de recomendar/elegir'}`,
     `- Rutina laboral: ${input.profile.work_routine ?? 'No registrada aún'}`,
+    `- Modo de cocina: ${
+      input.profile.cooking_mode === 'OLLA_FAMILIAR'
+        ? 'OLLA_FAMILIAR (comparte misma olla en casa — aplicar regla "Una sola olla, platos a medida")'
+        : input.profile.cooking_mode === 'COCINA_SEPARADA'
+          ? 'COCINA_SEPARADA (vive solo o cocina aparte)'
+          : input.profile.cooking_mode === 'MENU_CALLE'
+            ? 'MENU_CALLE (almuerza mayormente menú en la calle)'
+            : 'No registrado aún (preguntar en Onboarding si comparte olla familiar, cocina aparte o menú de calle)'
+    }`,
     `- Sueño (1-5) / Despertar 3 a.m. / Energía 4 p.m. (1-5): ${
       input.profile.sleep_quality_score ?? '?'
     } / ${

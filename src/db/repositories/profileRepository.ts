@@ -122,6 +122,9 @@ export class SupabaseProfileRepository implements ProfileRepository {
     if (patch.work_routine !== undefined && patch.work_routine !== null) {
       updateFields.work_routine = patch.work_routine;
     }
+    if (patch.cooking_mode !== undefined && patch.cooking_mode !== null) {
+      updateFields.cooking_mode = patch.cooking_mode;
+    }
     if (patch.sleep_quality_score !== undefined && patch.sleep_quality_score !== null) {
       updateFields.sleep_quality_score = patch.sleep_quality_score;
     }

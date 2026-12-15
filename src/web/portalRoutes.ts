@@ -329,6 +329,7 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
         waistReference: profile.waist_reference ?? null,
         dietIntensity: profile.diet_intensity ?? null,
         workRoutine: profile.work_routine ?? null,
+        cookingMode: profile.cooking_mode ?? null,
         conversationSummary: profile.conversation_summary ?? null,
         currentGoals: profile.current_goals,
         baselineConditions: profile.baseline_conditions,

@@ -207,6 +207,16 @@
     if (data.profile.workRoutine) {
       metricBadges.push(`<span class="tag">Rutina: ${escapeHtml(data.profile.workRoutine.replace(/_/g, ' '))}</span>`);
     }
+    if (data.profile.cookingMode) {
+      const cookingLabels = {
+        OLLA_FAMILIAR: 'Cocina: Olla familiar',
+        COCINA_SEPARADA: 'Cocina: Por separado',
+        MENU_CALLE: 'Cocina: Menú en la calle',
+      };
+      metricBadges.push(
+        `<span class="tag tag-mint">${escapeHtml(cookingLabels[data.profile.cookingMode] || data.profile.cookingMode)}</span>`
+      );
+    }
     bodyMetricsEl.innerHTML =
       metricBadges.length > 0
         ? metricBadges.join('')

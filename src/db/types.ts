@@ -21,6 +21,8 @@ export type DietIntensity = 'ESTRICTO' | 'MODERADO' | 'LEVE';
 
 export type WorkRoutine = 'OFICINA' | 'CALLE_OBRA' | 'MIXTO';
 
+export type CookingMode = 'OLLA_FAMILIAR' | 'COCINA_SEPARADA' | 'MENU_CALLE';
+
 export type RouterUrgency = 'LOW' | 'MEDIUM' | 'RED_FLAG';
 
 export type MediaType = 'text' | 'audio' | 'image_lab_ephemeral' | 'pdf_lab_ephemeral';
@@ -65,6 +67,7 @@ export interface BiologicalProfileRecord {
   waist_reference?: string | null;
   diet_intensity?: DietIntensity | null;
   work_routine?: WorkRoutine | null;
+  cooking_mode?: CookingMode | null;
   sleep_quality_score?: number | null;
   wakes_up_3am?: boolean | null;
   afternoon_energy_score?: number | null;
@@ -83,6 +86,7 @@ export interface ProfileMetricsAndMemoryPatch {
   waist_reference?: string | null;
   diet_intensity?: DietIntensity | null;
   work_routine?: WorkRoutine | null;
+  cooking_mode?: CookingMode | null;
   sleep_quality_score?: number | null;
   wakes_up_3am?: boolean | null;
   afternoon_energy_score?: number | null;
