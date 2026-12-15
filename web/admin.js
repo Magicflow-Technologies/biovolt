@@ -148,6 +148,7 @@
       if (prevVal && Array.from(proactiveTarget.options).some((o) => o.value === prevVal)) {
         proactiveTarget.value = prevVal;
       }
+      updateProactivePreview();
     }
 
     if (!users || users.length === 0) {
@@ -410,14 +411,26 @@
   trafficFilter.addEventListener('change', () => void loadUsers());
   overQuotaCheck.addEventListener('change', () => void loadUsers());
 
+  function resolvePreviewFirstName() {
+    if (!proactiveTarget) return '[Nombre]';
+    const val = proactiveTarget.value || 'ALL_ACTIVE';
+    if (!val.startsWith('USER:')) return '[Nombre del cliente]';
+    const label = proactiveTarget.options[proactiveTarget.selectedIndex]?.text || '';
+    const match = label.match(/^Solo:\s*([^\s(]+)/i);
+    return match?.[1] || '[Nombre]';
+  }
+
   function updateProactivePreview() {
     if (!proactiveMessageInput || !proactivePreviewText) return;
     const raw = proactiveMessageInput.value.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-    const msg = raw || '[tu mensaje aquí]';
-    proactivePreviewText.textContent = `Hola Maycol, te escribe tu acompañante de BioVolt para compartirte una actualización sobre tu seguimiento: ${msg} Cuando tengas un momento, respóndeme por aquí si deseas continuar o tienes alguna consulta.`;
+    const msg = raw || '[escribe aquí solo el cuerpo, sin repetir "Hola Nombre"]';
+    const firstName = resolvePreviewFirstName();
+    proactivePreviewText.style.whiteSpace = 'pre-line';
+    proactivePreviewText.textContent = `Hola ${firstName}, te escribe tu acompañante de BioVolt para compartirte una actualización sobre tu seguimiento:\n\n${msg}\n\nCuando tengas un momento, respóndeme por aquí si deseas continuar o tienes alguna consulta.`;
   }
 
   proactiveMessageInput?.addEventListener('input', updateProactivePreview);
+  proactiveTarget?.addEventListener('change', updateProactivePreview);
 
   sendProactiveBtn?.addEventListener('click', async () => {
     const message = (proactiveMessageInput?.value || '').trim();
