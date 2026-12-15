@@ -7,6 +7,10 @@ import {
 } from './agent/ephemeralLabProcessor/ephemeralLabProcessor.js';
 import { SkillLoader } from './agent/loader/skillLoader.js';
 import { AgentOrchestrator } from './agent/orchestrator.js';
+import {
+  ProactiveFollowupService,
+  SupabaseProactiveStore,
+} from './agent/proactive/proactiveFollowupService.js';
 import { getEnv } from './config/env.js';
 import { SupabaseConversationRepository } from './db/repositories/conversationRepository.js';
 import { SupabaseLabFlagRepository } from './db/repositories/labFlagRepository.js';
@@ -145,10 +149,26 @@ async function bootstrap(): Promise<void> {
     leadMaxMessages: env.LEAD_MAX_MESSAGES,
   });
 
+  const proactiveService = new ProactiveFollowupService(
+    new SupabaseProactiveStore(supabase),
+    provider,
+    {
+      enabled: env.PROACTIVE_FOLLOWUP_ENABLED,
+      templateName: env.META_WA_TEMPLATE_GENERAL,
+      templateLanguageCode: env.META_WA_TEMPLATE_LANG,
+      inactiveDays: env.PROACTIVE_INACTIVE_DAYS,
+      cooldownDays: env.PROACTIVE_COOLDOWN_DAYS,
+      sendHourPeru: env.PROACTIVE_SEND_HOUR_PERU,
+      checkIntervalMinutes: env.PROACTIVE_CHECK_INTERVAL_MINUTES,
+    },
+    app.log
+  );
+
   registerAdminRoutes(app, {
     webDir,
     store: new SupabaseAdminStore(supabase),
     whatsappProvider: provider,
+    proactiveService,
     adminPassword: env.ADMIN_PASSWORD,
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',
@@ -168,7 +188,11 @@ async function bootstrap(): Promise<void> {
     webhookSecret: env.MP_WEBHOOK_SECRET,
   });
 
+  // Solo inicia el scheduler si PROACTIVE_FOLLOWUP_ENABLED=true y META_WA_TEMPLATE_GENERAL está definida
+  proactiveService.startScheduler();
+
   const shutdown = async () => {
+    proactiveService.stopScheduler();
     debouncer.dispose();
     await app.close();
     process.exit(0);

@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
+import type { ProactiveFollowupService } from '../agent/proactive/proactiveFollowupService.js';
 import type { PlanType, TrafficLight, UserRecord, UserStatus } from '../db/types.js';
 import type { WhatsAppProvider } from '../whatsapp/types.js';
 import {
@@ -270,6 +271,7 @@ export interface AdminRoutesOptions {
   webDir: string;
   store: AdminStore;
   whatsappProvider: Pick<WhatsAppProvider, 'sendTextMessage'>;
+  proactiveService?: ProactiveFollowupService;
   adminPassword: string;
   sessionSecret: string;
   isProduction: boolean;
@@ -414,6 +416,15 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
         paused,
         blockedRed,
         nearOrOverQuota,
+      },
+      proactiveStatus: options.proactiveService?.getStatus() ?? {
+        enabled: false,
+        templateConfigured: false,
+        templateName: null,
+        templateLanguageCode: 'es_PE',
+        inactiveDays: 3,
+        cooldownDays: 5,
+        sendHourPeru: 10,
       },
       ...metrics,
     });
@@ -584,4 +595,94 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
 
     return reply.code(200).send({ ok: true, deletedId: existing.id });
   });
+
+  // Envío manual de avisos / novedades vía plantilla general Meta (biovolt_aviso_general)
+  const adminProactiveSendSchema = z.object({
+    target: z.enum(['ALL_ACTIVE', 'USER']),
+    userId: z.string().optional(),
+    message: z.string().min(5, 'Escribe un mensaje de al menos 5 caracteres').max(650),
+  });
+
+  app.post('/api/admin/proactive/send', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+
+    if (!options.proactiveService) {
+      return reply.code(503).send({ error: 'Servicio proactivo no disponible.' });
+    }
+
+    const parsed = adminProactiveSendSchema.safeParse(extractJsonBody(req));
+    if (!parsed.success) {
+      return reply
+        .code(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Datos de envío inválidos.' });
+    }
+
+    try {
+      const result = await options.proactiveService.sendAdminNotice({
+        target: parsed.data.target,
+        userId: parsed.data.userId,
+        message: parsed.data.message,
+      });
+
+      await options.store.logAdminAction(
+        parsed.data.target === 'USER' ? (parsed.data.userId ?? null) : null,
+        parsed.data.target === 'USER' ? 'PROACTIVE_SINGLE' : 'PROACTIVE_BROADCAST',
+        {
+          targetCount: result.targetCount,
+          sentCount: result.sentCount,
+          failedCount: result.failedCount,
+        }
+      );
+
+      return reply.code(200).send({ ok: true, ...result });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo enviar el aviso.';
+      return reply.code(400).send({ error: message });
+    }
+  });
+
+  // Previsualizar o disparar manualmente el seguimiento por inactividad (+3 días)
+  const adminRunInactivitySchema = z.object({
+    dryRun: z.boolean().default(true),
+  });
+
+  app.post(
+    '/api/admin/proactive/run-inactivity',
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+
+      if (!options.proactiveService) {
+        return reply.code(503).send({ error: 'Servicio proactivo no disponible.' });
+      }
+
+      const parsed = adminRunInactivitySchema.safeParse(extractJsonBody(req) ?? {});
+      const dryRun = parsed.success ? parsed.data.dryRun : true;
+
+      try {
+        const result = await options.proactiveService.runInactivityCycle({
+          dryRun,
+          forceIgnoreEnabled: !dryRun,
+          forceIgnoreHourWindow: true,
+        });
+
+        if (!dryRun && result.skippedReason) {
+          return reply.code(400).send({ error: result.skippedReason, ...result });
+        }
+
+        if (!dryRun) {
+          await options.store.logAdminAction(null, 'PROACTIVE_INACTIVITY_MANUAL_RUN', {
+            candidatesFound: result.candidatesFound,
+            sentCount: result.sentCount,
+            failedCount: result.failedCount,
+          });
+        }
+
+        return reply.code(200).send({ ok: true, ...result });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Error consultando inactividad de usuarios.';
+        return reply.code(500).send({ error: message });
+      }
+    }
+  );
 }

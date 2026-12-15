@@ -30,6 +30,17 @@ const envSchema = z.object({
   META_WA_TEMPLATE_LANG: z.string().default('es'),
   META_WA_TEMPLATE_WELCOME: z.string().optional().default(''),
   META_WA_TEMPLATE_TRIAL_ENDED: z.string().optional().default(''),
+  META_WA_TEMPLATE_GENERAL: z.string().optional().default(''),
+
+  // Seguimiento proactivo automático (APAGADO por defecto hasta que decidas activarlo)
+  PROACTIVE_FOLLOWUP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  PROACTIVE_INACTIVE_DAYS: z.coerce.number().int().min(1).max(30).default(3),
+  PROACTIVE_COOLDOWN_DAYS: z.coerce.number().int().min(1).max(30).default(5),
+  PROACTIVE_SEND_HOUR_PERU: z.coerce.number().int().min(0).max(23).default(10),
+  PROACTIVE_CHECK_INTERVAL_MINUTES: z.coerce.number().int().min(5).max(720).default(60),
 
   EVOLUTION_API_URL: z.string().optional().default(''),
   EVOLUTION_API_KEY: z.string().optional().default(''),

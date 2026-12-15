@@ -13,6 +13,16 @@
   const overQuotaCheck = document.getElementById('overQuotaCheck');
   const refreshBtn = document.getElementById('refreshBtn');
 
+  const proactiveStatusBadge = document.getElementById('proactiveStatusBadge');
+  const proactiveStatusSub = document.getElementById('proactiveStatusSub');
+  const proactiveTarget = document.getElementById('proactiveTarget');
+  const proactiveMessageInput = document.getElementById('proactiveMessageInput');
+  const proactivePreviewText = document.getElementById('proactivePreviewText');
+  const sendProactiveBtn = document.getElementById('sendProactiveBtn');
+  const previewInactiveBtn = document.getElementById('previewInactiveBtn');
+  const sendInactiveNowBtn = document.getElementById('sendInactiveNowBtn');
+  const inactivePreviewBox = document.getElementById('inactivePreviewBox');
+
   function escapeHtml(text) {
     return String(text)
       .replace(/&/g, '&amp;')
@@ -91,6 +101,23 @@
             .join('')
         : '<div class="list-item" style="color: var(--muted)">Sin biomarcadores nuevos sugeridos todavía.</div>';
 
+    if (data.proactiveStatus && proactiveStatusBadge && proactiveStatusSub) {
+      const ps = data.proactiveStatus;
+      if (ps.enabled && ps.templateConfigured) {
+        proactiveStatusBadge.textContent = 'Automático ACTIVO';
+        proactiveStatusBadge.className = 'badge badge-VERDE';
+        proactiveStatusSub.textContent = `Plantilla ${ps.templateName} (${ps.templateLanguageCode}) · Auto-seguimiento a los ${ps.inactiveDays} días (espera ${ps.cooldownDays}d · desde ${ps.sendHourPeru}:00 hora Perú).`;
+      } else if (ps.templateConfigured) {
+        proactiveStatusBadge.textContent = 'Plantilla lista · Auto APAGADO';
+        proactiveStatusBadge.className = 'badge badge-AMARILLO';
+        proactiveStatusSub.textContent = `Plantilla ${ps.templateName} lista para envíos manuales desde aquí. Auto-seguimiento 3d apagado (PROACTIVE_FOLLOWUP_ENABLED=false).`;
+      } else {
+        proactiveStatusBadge.textContent = 'APAGADO (en espera de Meta)';
+        proactiveStatusBadge.className = 'badge badge-neutral';
+        proactiveStatusSub.textContent = `Configura META_WA_TEMPLATE_GENERAL=biovolt_aviso_general en .env cuando Meta apruebe la plantilla.`;
+      }
+    }
+
     return true;
   }
 
@@ -106,6 +133,21 @@
 
     const { users } = await res.json();
     const tbody = document.getElementById('usersTableBody');
+
+    if (proactiveTarget && Array.isArray(users)) {
+      const prevVal = proactiveTarget.value;
+      proactiveTarget.innerHTML =
+        '<option value="ALL_ACTIVE">Todos los clientes activos (sin Semáforo Rojo)</option>' +
+        users
+          .map(
+            (u) =>
+              `<option value="USER:${escapeHtml(u.id)}">Solo: ${escapeHtml(u.fullName)} (+${escapeHtml(u.phoneNumber)} · ${escapeHtml(u.status)})</option>`
+          )
+          .join('');
+      if (prevVal && Array.from(proactiveTarget.options).some((o) => o.value === prevVal)) {
+        proactiveTarget.value = prevVal;
+      }
+    }
 
     if (!users || users.length === 0) {
       tbody.innerHTML =
@@ -333,6 +375,124 @@
   statusFilter.addEventListener('change', () => void loadUsers());
   trafficFilter.addEventListener('change', () => void loadUsers());
   overQuotaCheck.addEventListener('change', () => void loadUsers());
+
+  function updateProactivePreview() {
+    if (!proactiveMessageInput || !proactivePreviewText) return;
+    const raw = proactiveMessageInput.value.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    const msg = raw || '[tu mensaje aquí]';
+    proactivePreviewText.textContent = `Hola Maycol, te escribe tu acompañante de BioVolt para compartirte una actualización sobre tu seguimiento: ${msg} Cuando tengas un momento, respóndeme por aquí si deseas continuar o tienes alguna consulta.`;
+  }
+
+  proactiveMessageInput?.addEventListener('input', updateProactivePreview);
+
+  sendProactiveBtn?.addEventListener('click', async () => {
+    const message = (proactiveMessageInput?.value || '').trim();
+    if (message.length < 5) {
+      showFeedback('Escribe un mensaje de al menos 5 caracteres.', true);
+      return;
+    }
+    const sel = proactiveTarget?.value || 'ALL_ACTIVE';
+    const isSingle = sel.startsWith('USER:');
+    const target = isSingle ? 'USER' : 'ALL_ACTIVE';
+    const userId = isSingle ? sel.slice(5) : undefined;
+    const confirmLabel = isSingle
+      ? proactiveTarget.options[proactiveTarget.selectedIndex]?.text || 'este usuario'
+      : 'TODOS los clientes activos (sin Semáforo Rojo)';
+
+    if (!confirm(`¿Enviar este aviso por WhatsApp (plantilla Meta) a ${confirmLabel}?`)) return;
+
+    sendProactiveBtn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/proactive/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target, userId, message }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'No se pudo enviar el aviso.', true);
+      } else {
+        showFeedback(
+          `Aviso enviado: ${data.sentCount} enviados, ${data.failedCount} fallidos (de ${data.targetCount} destinatarios).`,
+          data.failedCount > 0 && data.sentCount === 0
+        );
+        if (data.sentCount > 0 && proactiveMessageInput) {
+          proactiveMessageInput.value = '';
+          updateProactivePreview();
+        }
+      }
+    } catch {
+      showFeedback('Error de red al enviar el aviso.', true);
+    } finally {
+      sendProactiveBtn.disabled = false;
+    }
+  });
+
+  async function runInactivityCheck(dryRun) {
+    if (
+      !dryRun &&
+      !confirm(
+        '¿Enviar ahora el seguimiento por plantilla Meta a todos los clientes activos con +3 días sin escribir?'
+      )
+    ) {
+      return;
+    }
+    const btn = dryRun ? previewInactiveBtn : sendInactiveNowBtn;
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/proactive/run-inactivity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dryRun }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'No se pudo consultar/enviar inactivos.', true);
+        return;
+      }
+
+      if (inactivePreviewBox) {
+        inactivePreviewBox.hidden = false;
+        if (!data.candidates || data.candidates.length === 0) {
+          inactivePreviewBox.innerHTML =
+            '<div class="list-item" style="color: var(--muted)">No hay clientes activos pendientes de seguimiento (+3 días sin escribir).</div>';
+        } else {
+          inactivePreviewBox.innerHTML =
+            `<div style="font-size:0.84rem; font-weight:700; color: var(--navy); margin-bottom:6px">${
+              dryRun
+                ? `Simulación: ${data.candidatesFound} cliente(s) elegibles (no se envió nada):`
+                : `Enviado: ${data.sentCount} OK · ${data.failedCount} fallidos:`
+            }</div>` +
+            data.candidates
+              .map(
+                (c) => `
+                <div class="list-item">
+                  <strong>${escapeHtml(c.fullName)}</strong> (+${escapeHtml(c.phoneNumber)}) ·
+                  <span class="badge badge-neutral">${escapeHtml(c.status)}</span> ·
+                  <span style="color: var(--muted)">${c.inactiveDays} días sin escribir</span>
+                  <div style="margin-top:4px; color: var(--muted)">{{2}}: ${escapeHtml(c.messagePreview)}</div>
+                </div>
+              `
+              )
+              .join('');
+        }
+      }
+
+      if (!dryRun) {
+        showFeedback(
+          `Seguimiento ejecutado: ${data.sentCount} enviados, ${data.failedCount} fallidos.`,
+          data.failedCount > 0 && data.sentCount === 0
+        );
+      }
+    } catch {
+      showFeedback('Error de red consultando inactivos.', true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  previewInactiveBtn?.addEventListener('click', () => void runInactivityCheck(true));
+  sendInactiveNowBtn?.addEventListener('click', () => void runInactivityCheck(false));
 
   void refreshAll();
 })();

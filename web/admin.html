@@ -336,6 +336,87 @@
             </table>
           </div>
 
+          <article class="panel-card" style="margin-bottom: 24px">
+            <div
+              style="
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+                margin-bottom: 12px;
+              "
+            >
+              <div>
+                <h3 style="margin: 0 0 4px">Mensajes proactivos y novedades (Plantilla Meta)</h3>
+                <div id="proactiveStatusSub" style="font-size: 0.84rem; color: var(--muted)">
+                  Cargando estado…
+                </div>
+              </div>
+              <span id="proactiveStatusBadge" class="badge badge-neutral">Verificando</span>
+            </div>
+
+            <div class="toolbar" style="margin-bottom: 12px">
+              <select id="proactiveTarget">
+                <option value="ALL_ACTIVE">Todos los clientes activos (sin Semáforo Rojo)</option>
+              </select>
+              <button type="button" id="previewInactiveBtn" class="btn btn-outline btn-sm">
+                Ver inactivos (+3 días)
+              </button>
+              <button type="button" id="sendInactiveNowBtn" class="btn btn-ghost btn-sm">
+                Enviar seguimiento a inactivos
+              </button>
+            </div>
+
+            <textarea
+              id="proactiveMessageInput"
+              rows="3"
+              maxlength="650"
+              placeholder="Escribe aquí el texto de {{2}} (novedad, actualización o recordatorio). Ej: Ya puedes enviarme notas de voz por WhatsApp y ver tus métricas en tu perfil web."
+              style="
+                width: 100%;
+                padding: 12px;
+                border-radius: 12px;
+                border: 1.5px solid var(--border);
+                font-family: inherit;
+                font-size: 0.92rem;
+                background: #fbfefd;
+                margin-bottom: 10px;
+                resize: vertical;
+              "
+            ></textarea>
+
+            <div
+              style="
+                background: var(--surface-alt);
+                border: 1px dashed var(--border);
+                border-radius: 12px;
+                padding: 12px;
+                font-size: 0.84rem;
+                color: var(--ink);
+                margin-bottom: 12px;
+              "
+            >
+              <strong style="color: var(--navy)">Vista previa WhatsApp:</strong>
+              <div id="proactivePreviewText" style="margin-top: 6px; color: var(--muted)">
+                Hola Maycol, te escribe tu acompañante de BioVolt para compartirte una actualización
+                sobre tu seguimiento: [tu mensaje aquí]. Cuando tengas un momento, respóndeme por
+                aquí si deseas continuar o tienes alguna consulta.
+              </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+              <button type="button" id="sendProactiveBtn" class="btn btn-wa btn-sm">
+                Enviar aviso por WhatsApp
+              </button>
+              <span style="font-size: 0.8rem; color: var(--muted)">
+                Requiere tener aprobada y activada <code>META_WA_TEMPLATE_GENERAL=biovolt_aviso_general</code> en <code>.env</code>.
+              </span>
+            </div>
+
+            <div id="inactivePreviewBox" style="margin-top: 14px" hidden></div>
+          </article>
+
           <div class="bottom-grid">
             <article class="panel-card">
               <h3>Escalamientos Humanos Abiertos</h3>
