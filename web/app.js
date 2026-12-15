@@ -83,11 +83,23 @@
   const submitBtn = document.getElementById('submitBtn');
   const errorBox = document.getElementById('formError');
   const resultPanel = document.getElementById('resultPanel');
+  const urlParams = new URLSearchParams(window.location.search);
+  const inviteToken = (urlParams.get('invite') || '').trim();
 
-  // Si entran directo a /registro, desplazar suavemente al formulario
-  if (window.location.pathname === '/registro') {
+  // Si entran directo a /registro o con invitación familiar (?invite=...), desplazar al formulario
+  if (window.location.pathname === '/registro' || inviteToken) {
     const regSection = document.getElementById('registro');
     if (regSection) {
+      if (inviteToken && form) {
+        const notice = document.createElement('div');
+        notice.className = 'alert';
+        notice.style.background = 'var(--green-bg)';
+        notice.style.color = 'var(--green-ink)';
+        notice.style.marginBottom = '16px';
+        notice.textContent =
+          '👨‍👩‍👦 Invitación de Plan Familiar detectada: completa tu ficha privada y tu acceso quedará activo sin pagar nada.';
+        form.prepend(notice);
+      }
       setTimeout(() => regSection.scrollIntoView({ behavior: 'smooth' }), 120);
     }
   }
@@ -247,6 +259,7 @@
           conditions,
           medications,
           acceptedConsent: true,
+          ...(inviteToken ? { inviteToken } : {}),
         }),
       });
 

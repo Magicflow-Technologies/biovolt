@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { UserRecord, UserStatus } from '../db/types.js';
+import type { FamilyPlanService } from '../family/familyPlanService.js';
 import type { WhatsAppProvider } from '../whatsapp/types.js';
 import {
   extractJsonBody,
@@ -181,6 +182,7 @@ export interface PaymentRoutesOptions {
   isProduction?: boolean;
   appPublicUrl: string;
   webhookSecret: string;
+  familyService?: FamilyPlanService;
 }
 
 function mapMpStatus(
@@ -388,11 +390,30 @@ export function registerPaymentRoutes(app: FastifyInstance, options: PaymentRout
           durationDays: plan.durationDays,
         });
 
+        // Si contrató o renovó Plan Familiar, crear/renovar el grupo completo (3 cupos en cascada)
+        if (plan.dbPlanType === 'PLAN_FAMILIAR' && options.familyService) {
+          try {
+            await options.familyService.activateOrRenewFamilyGroupForOwner({
+              ownerUserId: activatedUser.id,
+              durationDays: plan.durationDays,
+            });
+          } catch (famErr) {
+            req.log.error(
+              { err: famErr, userId: activatedUser.id },
+              'Pago Plan Familiar aprobado pero falló sincronización de family_groups'
+            );
+          }
+        }
+
         // Notificar activación por WhatsApp (si falla por ventana 24h no rompe el webhook)
         try {
+          const extraFamilyHint =
+            plan.dbPlanType === 'PLAN_FAMILIAR'
+              ? `\n\n👨‍👩‍👦 Como titular del *Plan Familiar*, ya puedes agregar o gestionar tus 2 acompañantes desde tu portal web (${options.appPublicUrl.replace(/\/$/, '')}/app#pagos).`
+              : '';
           await options.whatsappProvider.sendTextMessage(
             activatedUser.phone_number,
-            `¡Pago confirmado, ${activatedUser.full_name ?? ''}! 🎉\n\nTu *${plan.title}* (${plan.durationDays} días) en *BioVolt* ya está activo.\n\nEscríbeme *"Listo para empezar"* por aquí cuando quieras iniciar o continuar tu plan personalizado.`
+            `¡Pago confirmado, ${activatedUser.full_name ?? ''}! 🎉\n\nTu *${plan.title}* (${plan.durationDays} días) en *BioVolt* ya está activo.${extraFamilyHint}\n\nEscríbeme *"Listo para empezar"* por aquí cuando quieras iniciar o continuar tu plan personalizado.`
           );
         } catch (waErr) {
           req.log.error(

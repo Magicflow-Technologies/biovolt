@@ -541,6 +541,40 @@
                 <div id="guardrailsList" class="tag-list"></div>
               </article>
             </div>
+
+            <article class="panel-card" style="margin-top: 16px">
+              <h3>Cambiar mi número de WhatsApp</h3>
+              <p style="color: var(--muted); font-size: 0.88rem; margin-top: 0">
+                ¿Cambiaste de chip o celular? Actualiza tu número aquí y
+                <strong>mantendrás el 100 % de tu historial de chats, ficha biológica y suscripción</strong>.
+              </p>
+              <form id="changePhoneForm" style="display: grid; gap: 12px; max-width: 520px">
+                <div class="field" style="margin: 0">
+                  <label for="newPhoneInput">Nuevo número de WhatsApp (Perú)</label>
+                  <input
+                    id="newPhoneInput"
+                    type="tel"
+                    required
+                    placeholder="Ej. 987654321"
+                    autocomplete="tel"
+                  />
+                </div>
+                <div class="field" style="margin: 0">
+                  <label for="changePhonePassword">Confirma tu contraseña actual</label>
+                  <input
+                    id="changePhonePassword"
+                    type="password"
+                    required
+                    placeholder="Tu contraseña de BioVolt"
+                    autocomplete="current-password"
+                  />
+                </div>
+                <div id="changePhoneFeedback" class="alert" hidden></div>
+                <button id="changePhoneBtn" type="submit" class="btn btn-outline btn-sm" style="justify-self: start">
+                  Actualizar mi número de WhatsApp
+                </button>
+              </form>
+            </article>
           </div>
 
           <!-- SECCIÓN 3: CÁPSULAS Y DATOS CURIOSOS -->
@@ -572,6 +606,22 @@
                 cobros ni suscripciones automatizadas hasta contar con el visto bueno de tu médico
                 tratante.
               </p>
+            </div>
+
+            <div id="familyGroupSection" class="panel-card" hidden style="margin-bottom: 16px">
+              <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px">
+                <div>
+                  <span class="eyebrow" style="margin-bottom: 4px">Plan Familiar · 3 chats 100 % privados</span>
+                  <h3 id="familySectionTitle" style="margin: 0">Mi Grupo Familiar</h3>
+                </div>
+                <span id="familyRoleBadge" class="tag tag-mint">Titular</span>
+              </div>
+              <p id="familyPrivacyNote" style="font-size: 0.86rem; color: var(--muted); margin-top: 0">
+                Cada integrante conversa con BioVolt en su propio chat individual. Los datos de salud
+                y el historial nunca se cruzan ni son visibles para el titular.
+              </p>
+              <div id="familyFeedback" class="alert" hidden></div>
+              <div id="familySeatsContainer" style="display: grid; gap: 12px"></div>
             </div>
 
             <section id="billingSection" class="panel-card">

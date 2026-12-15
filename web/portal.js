@@ -12,6 +12,14 @@
   const redBlockBillingNotice = document.getElementById('redBlockBillingNotice');
   const billingError = document.getElementById('billingError');
   const paymentBanner = document.getElementById('paymentBanner');
+  const familyGroupSection = document.getElementById('familyGroupSection');
+  const familySectionTitle = document.getElementById('familySectionTitle');
+  const familyRoleBadge = document.getElementById('familyRoleBadge');
+  const familySeatsContainer = document.getElementById('familySeatsContainer');
+  const familyFeedback = document.getElementById('familyFeedback');
+  const changePhoneForm = document.getElementById('changePhoneForm');
+  const changePhoneBtn = document.getElementById('changePhoneBtn');
+  const changePhoneFeedback = document.getElementById('changePhoneFeedback');
   const upgradeStrip = document.getElementById('upgradeStrip');
 
   const VALID_TABS = ['panel', 'ficha', 'capsulas', 'pagos'];
@@ -319,7 +327,132 @@
         .join('');
     }
 
+    renderFamilySection(data.family);
+
     switchTab(resolveInitialTab());
+  }
+
+  function showFamilyMsg(text, isError) {
+    if (!familyFeedback) return;
+    familyFeedback.textContent = text;
+    familyFeedback.className = `alert ${isError ? 'alert-error' : ''}`;
+    if (!isError) {
+      familyFeedback.style.background = 'var(--green-bg)';
+      familyFeedback.style.color = 'var(--green-ink)';
+    } else {
+      familyFeedback.style.background = '';
+      familyFeedback.style.color = '';
+    }
+    familyFeedback.hidden = false;
+  }
+
+  function renderFamilySection(family) {
+    if (!familyGroupSection || !familySeatsContainer) return;
+    if (!family || !family.hasFamilyGroup) {
+      familyGroupSection.hidden = true;
+      return;
+    }
+
+    familyGroupSection.hidden = false;
+    if (family.role === 'MEMBER') {
+      if (familySectionTitle) familySectionTitle.textContent = 'Tu acceso es parte de un Plan Familiar';
+      if (familyRoleBadge) familyRoleBadge.textContent = `Integrante · Cupo ${family.mySeatNumber || ''}`;
+      familySeatsContainer.innerHTML = `
+        <div style="background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 0.9rem">
+          <strong>Titular de pagos:</strong> ${escapeHtml(family.ownerDisplayName || 'Titular del grupo')}<br />
+          <strong>Vigencia del grupo:</strong> ${escapeHtml(formatDateShort(family.subscriptionExpiresAt))}<br />
+          <span style="color: var(--muted); font-size: 0.84rem">
+            Tu chat de WhatsApp, tu ficha biológica y tus avances son 100 % privados.
+          </span>
+        </div>
+      `;
+      return;
+    }
+
+    if (familySectionTitle) familySectionTitle.textContent = 'Gestiona tus 3 cupos del Plan Familiar';
+    if (familyRoleBadge) familyRoleBadge.textContent = 'Titular de pagos';
+
+    const seats = Array.isArray(family.seats) ? family.seats : [];
+    familySeatsContainer.innerHTML = seats
+      .map((seat) => {
+        if (seat.seatNumber === 1 || seat.role === 'OWNER') {
+          return `
+            <div style="background: var(--surface-alt); border: 1.5px solid var(--border); border-radius: 14px; padding: 14px">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap">
+                <strong>Cupo ${seat.seatNumber} — ${escapeHtml(seat.displayName || 'Tú')} (Titular)</strong>
+                <span class="tag tag-mint">Activo</span>
+              </div>
+              <div style="font-size:0.84rem; color: var(--muted); margin-top:4px">
+                WhatsApp: +${escapeHtml(seat.phoneNumber || '')} · Responsable de la renovación mensual
+              </div>
+            </div>
+          `;
+        }
+
+        const statusBadge =
+          seat.status === 'ACTIVE'
+            ? '<span class="tag tag-mint">Activo</span>'
+            : seat.status === 'INVITED'
+              ? '<span class="tag tag-warn">Invitado (pendiente registro)</span>'
+              : '<span class="tag">Cupo libre</span>';
+
+        const cooldownNote =
+          seat.cooldownDaysRemaining > 0
+            ? `<div style="font-size:0.8rem; color: var(--amber-ink); margin-top:6px">⏳ Este cupo ya fue cambiado recientemente. Próximo cambio disponible en ${seat.cooldownDaysRemaining} día(s).</div>`
+            : '';
+
+        const safetyNote = seat.lastSafetyBlockedNote
+          ? `<div style="font-size:0.8rem; color: var(--amber-ink); margin-top:6px">ℹ️ El invitado anterior no pudo activarse por filtro de seguridad clínica. Puedes reasignar este cupo sin consumir tu cambio mensual.</div>`
+          : '';
+
+        const inviteActions =
+          seat.status === 'INVITED' && seat.inviteUrl
+            ? `
+              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px">
+                ${
+                  seat.whatsappShareUrl
+                    ? `<a href="${escapeHtml(seat.whatsappShareUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">Enviar invitación por WhatsApp</a>`
+                    : ''
+                }
+                <button type="button" class="btn btn-ghost btn-sm copy-invite-btn" data-url="${escapeHtml(seat.inviteUrl)}">
+                  Copiar enlace privado
+                </button>
+              </div>
+            `
+            : '';
+
+        const canEdit = seat.cooldownDaysRemaining === 0;
+        const btnLabel = seat.status === 'EMPTY' ? 'Asignar cupo' : 'Cambiar integrante';
+
+        return `
+          <div style="background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; padding: 14px">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px">
+              <strong>Cupo ${seat.seatNumber} — ${escapeHtml(seat.displayName || 'Disponible')}</strong>
+              ${statusBadge}
+            </div>
+            ${
+              seat.phoneNumber
+                ? `<div style="font-size:0.84rem; color: var(--muted)">WhatsApp actual: +${escapeHtml(seat.phoneNumber)}</div>`
+                : '<div style="font-size:0.84rem; color: var(--muted)">Asigna aquí a un familiar o amigo (tendrá su propio chat privado).</div>'
+            }
+            ${inviteActions}
+            ${cooldownNote}
+            ${safetyNote}
+            ${
+              canEdit
+                ? `
+              <form class="family-seat-form" data-seat="${seat.seatNumber}" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-top:10px">
+                <input type="text" name="memberName" required placeholder="Nombre del familiar" style="padding:8px 10px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
+                <input type="tel" name="memberPhone" required placeholder="WhatsApp (ej. 987654321)" style="padding:8px 10px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
+                <button type="submit" class="btn btn-outline btn-sm">${btnLabel}</button>
+              </form>
+            `
+                : ''
+            }
+          </div>
+        `;
+      })
+      .join('');
   }
 
   // Navegación por pestañas (desktop + móvil + botones internos)
@@ -339,6 +472,100 @@
     const payBtn = event.target.closest('button.mp-pay-btn');
     if (payBtn) {
       void startMercadoPagoCheckout(payBtn);
+      return;
+    }
+
+    const copyBtn = event.target.closest('button.copy-invite-btn');
+    if (copyBtn) {
+      const url = copyBtn.getAttribute('data-url') || '';
+      if (url && navigator.clipboard) {
+        void navigator.clipboard.writeText(url);
+        showFamilyMsg('Enlace privado copiado. Compártelo por WhatsApp a tu familiar.', false);
+      }
+    }
+  });
+
+  // Enviar asignación / reemplazo de cupo familiar
+  document.addEventListener('submit', async (event) => {
+    const seatForm = event.target.closest('form.family-seat-form');
+    if (!seatForm) return;
+    event.preventDefault();
+    if (familyFeedback) familyFeedback.hidden = true;
+
+    const seatNumber = Number(seatForm.getAttribute('data-seat'));
+    const memberName = seatForm.querySelector('input[name="memberName"]')?.value.trim() || '';
+    const memberPhone = seatForm.querySelector('input[name="memberPhone"]')?.value.trim() || '';
+    const submitBtn = seatForm.querySelector('button[type="submit"]');
+
+    if (
+      !confirm(
+        `¿Confirmas asignar el Cupo ${seatNumber} a ${memberName} (${memberPhone})? Si había otro integrante en este cupo, se pausará su acceso conservando su privacidad y se aplicará el límite de 1 cambio cada 30 días.`
+      )
+    ) {
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const res = await fetch('/api/portal/family/assign-seat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seatNumber, memberName, memberPhone }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFamilyMsg(data.error || 'No se pudo asignar el cupo.', true);
+      } else {
+        showFamilyMsg(data.message || 'Cupo actualizado.', data.mode === 'SAFETY_BLOCKED_NEUTRAL');
+        await loadMe();
+      }
+    } catch {
+      showFamilyMsg('Error de conexión al actualizar el cupo familiar.', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  // Cambio de número de WhatsApp propio (mantiene historial)
+  changePhoneForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (changePhoneFeedback) changePhoneFeedback.hidden = true;
+    const newPhoneNumber = document.getElementById('newPhoneInput')?.value.trim() || '';
+    const currentPassword = document.getElementById('changePhonePassword')?.value || '';
+
+    if (changePhoneBtn) changePhoneBtn.disabled = true;
+    try {
+      const res = await fetch('/api/portal/change-phone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPhoneNumber, currentPassword }),
+      });
+      const data = await res.json();
+      if (changePhoneFeedback) {
+        changePhoneFeedback.textContent = data.message || data.error || 'Resultado desconocido.';
+        changePhoneFeedback.className = `alert ${res.ok ? '' : 'alert-error'}`;
+        if (res.ok) {
+          changePhoneFeedback.style.background = 'var(--green-bg)';
+          changePhoneFeedback.style.color = 'var(--green-ink)';
+        } else {
+          changePhoneFeedback.style.background = '';
+          changePhoneFeedback.style.color = '';
+        }
+        changePhoneFeedback.hidden = false;
+      }
+      if (res.ok) {
+        document.getElementById('newPhoneInput').value = '';
+        document.getElementById('changePhonePassword').value = '';
+        await loadMe();
+      }
+    } catch {
+      if (changePhoneFeedback) {
+        changePhoneFeedback.textContent = 'Error de conexión al actualizar tu número.';
+        changePhoneFeedback.className = 'alert alert-error';
+        changePhoneFeedback.hidden = false;
+      }
+    } finally {
+      if (changePhoneBtn) changePhoneBtn.disabled = false;
     }
   });
 

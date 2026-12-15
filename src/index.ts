@@ -30,6 +30,7 @@ import {
 } from './web/registerRoute.js';
 import { HttpMercadoPagoGateway } from './payments/mercadoPago.js';
 import { registerPaymentRoutes, SupabasePaymentStore } from './payments/paymentRoutes.js';
+import { FamilyPlanService, SupabaseFamilyPlanStore } from './family/familyPlanService.js';
 
 async function bootstrap(): Promise<void> {
   const env = getEnv();
@@ -124,6 +125,8 @@ async function bootstrap(): Promise<void> {
 
   // 7. Landing + Registro + Portal de Usuario (/app) + Panel Admin (/admin)
   const webDir = path.resolve(process.cwd(), env.WEB_DIR);
+  const familyService = new FamilyPlanService(new SupabaseFamilyPlanStore(supabase));
+
   registerWebRoutes(app, {
     webDir,
     persistence: new SupabaseWebRegistrationPersistence(supabase),
@@ -135,11 +138,14 @@ async function bootstrap(): Promise<void> {
     templateLanguageCode: env.META_WA_TEMPLATE_LANG,
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',
+    familyService,
   });
 
   registerPortalRoutes(app, {
     webDir,
     store: new SupabasePortalStore(supabase),
+    familyService,
+    appPublicUrl: env.APP_PUBLIC_URL,
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',
     whatsappBotNumber: env.WHATSAPP_BOT_NUMBER,
@@ -169,6 +175,7 @@ async function bootstrap(): Promise<void> {
     store: new SupabaseAdminStore(supabase),
     whatsappProvider: provider,
     proactiveService,
+    familyService,
     adminPassword: env.ADMIN_PASSWORD,
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',
@@ -186,6 +193,7 @@ async function bootstrap(): Promise<void> {
     isProduction: env.NODE_ENV === 'production',
     appPublicUrl: env.APP_PUBLIC_URL,
     webhookSecret: env.MP_WEBHOOK_SECRET,
+    familyService,
   });
 
   // Solo inicia el scheduler si PROACTIVE_FOLLOWUP_ENABLED=true y META_WA_TEMPLATE_GENERAL está definida

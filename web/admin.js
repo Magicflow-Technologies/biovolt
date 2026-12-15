@@ -22,6 +22,7 @@
   const previewInactiveBtn = document.getElementById('previewInactiveBtn');
   const sendInactiveNowBtn = document.getElementById('sendInactiveNowBtn');
   const inactivePreviewBox = document.getElementById('inactivePreviewBox');
+  const adminFamilyGroupsList = document.getElementById('adminFamilyGroupsList');
 
   function escapeHtml(text) {
     return String(text)
@@ -228,11 +229,17 @@
                 <button class="btn btn-wa btn-xs" data-action="ACTIVATE_PLAN" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
                   ✓ Dar de alta (30d)
                 </button>
+                <button class="btn btn-outline btn-xs" data-action="ACTIVATE_FAMILY" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
+                  👨‍👩‍👦 Alta Familiar
+                </button>
                 <button class="btn btn-outline btn-xs" data-action="RESET_QUOTA" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
                   ↻ Reset cuota
                 </button>
                 <button class="btn btn-ghost btn-xs" data-action="SET_PASSWORD" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
                   🔑 Clave
+                </button>
+                <button class="btn btn-ghost btn-xs" data-action="CHANGE_PHONE" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
+                  📱 Teléfono
                 </button>
                 <button class="btn btn-ghost btn-xs" data-action="SET_PHASE_1" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.fullName)}">
                   Fase 1
@@ -267,7 +274,7 @@
   async function refreshAll() {
     const authed = await loadOverview();
     if (authed) {
-      await loadUsers();
+      await Promise.all([loadUsers(), loadFamilyGroups()]);
     }
   }
 
@@ -312,6 +319,9 @@
     if (action === 'ACTIVATE_PLAN') {
       if (!confirm(`¿Dar de alta a ${name} en Plan Básico por 30 días y notificar por WhatsApp?`)) return;
       body = { action: 'ACTIVATE_PLAN', planType: 'PLAN_BASICO', initialStatus: 'ONBOARDING', days: 30, notifyWhatsApp: true };
+    } else if (action === 'ACTIVATE_FAMILY') {
+      if (!confirm(`¿Dar de alta a ${name} como TITULAR de Plan Familiar (3 cupos, 30 días) y notificar por WhatsApp?`)) return;
+      body = { action: 'ACTIVATE_PLAN', planType: 'PLAN_FAMILIAR', initialStatus: 'ONBOARDING', days: 30, notifyWhatsApp: true };
     } else if (action === 'RESET_QUOTA') {
       if (!confirm(`¿Resetear contador de mensajes de ${name} a 0?`)) return;
       body = { action: 'RESET_QUOTA' };
@@ -323,6 +333,10 @@
         return;
       }
       body = { action: 'SET_PASSWORD', newPassword };
+    } else if (action === 'CHANGE_PHONE') {
+      const newPhoneNumber = prompt(`Ingresa el nuevo número de WhatsApp para ${name} (mantiene todo su historial y ficha):`);
+      if (!newPhoneNumber) return;
+      body = { action: 'CHANGE_PHONE', newPhoneNumber };
     } else if (action === 'SET_PHASE_1') {
       body = { action: 'SET_PHASE', status: 'ACTIVO_FASE_1' };
     } else if (action === 'SET_PHASE_2') {
@@ -510,6 +524,115 @@
       if (btn) btn.disabled = false;
     }
   }
+
+  async function loadFamilyGroups() {
+    if (!adminFamilyGroupsList) return;
+    try {
+      const res = await fetch('/api/admin/family-groups');
+      if (!res.ok) return;
+      const { groups } = await res.json();
+      if (!groups || groups.length === 0) {
+        adminFamilyGroupsList.innerHTML =
+          '<div class="list-item" style="color: var(--muted)">Aún no hay grupos de Plan Familiar registrados.</div>';
+        return;
+      }
+      adminFamilyGroupsList.innerHTML = groups
+        .map((g) => {
+          const exp = g.subscriptionExpiresAt
+            ? new Date(g.subscriptionExpiresAt).toLocaleDateString('es-PE')
+            : 'Sin vencimiento';
+          const candidateMembers = g.members.filter(
+            (m) => m.status === 'ACTIVE' && m.userId && m.userId !== g.ownerUserId
+          );
+          const membersHtml = g.members
+            .map(
+              (m) =>
+                `<span class="badge ${m.seatRole === 'OWNER' ? 'badge-VERDE' : 'badge-neutral'}" style="margin-right:6px; margin-top:4px">Cupo ${m.seatNumber}: ${escapeHtml(m.displayName)} (+${escapeHtml(m.phoneNumber)})${m.seatRole === 'OWNER' ? ' · TITULAR' : m.status === 'INVITED' ? ' · INVITADO' : ''}</span>`
+            )
+            .join('');
+
+          const transferControls =
+            candidateMembers.length > 0
+              ? `
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px">
+                  <select class="transfer-owner-select" data-group="${escapeHtml(g.id)}" style="padding:6px 10px; border-radius:8px; border:1.5px solid var(--border); font-family:inherit; font-size:0.84rem">
+                    ${candidateMembers
+                      .map(
+                        (cm) =>
+                          `<option value="${escapeHtml(cm.userId)}">Nuevo titular: ${escapeHtml(cm.displayName)} (+${escapeHtml(cm.phoneNumber)})</option>`
+                      )
+                      .join('')}
+                  </select>
+                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; color:var(--muted)">
+                    <input type="checkbox" class="transfer-remove-prev" data-group="${escapeHtml(g.id)}" />
+                    Desvincular titular anterior (pérdida/fallecimiento)
+                  </label>
+                  <button type="button" class="btn btn-outline btn-xs transfer-owner-btn" data-group="${escapeHtml(g.id)}">
+                    Transferir titularidad de pago
+                  </button>
+                </div>
+              `
+              : '<div style="font-size:0.8rem; color:var(--muted); margin-top:6px">Para transferir la titularidad debe existir al menos otro integrante activo en el grupo.</div>';
+
+          return `
+            <div class="list-item" style="padding:12px 0">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px">
+                <strong>Titular actual: ${escapeHtml(g.ownerName)} (+${escapeHtml(g.ownerPhone)})</strong>
+                <span class="badge badge-neutral">${escapeHtml(g.subscriptionStatus)} · Vence: ${escapeHtml(exp)}</span>
+              </div>
+              <div style="margin-top:4px">${membersHtml}</div>
+              ${transferControls}
+            </div>
+          `;
+        })
+        .join('');
+    } catch {
+      // noop
+    }
+  }
+
+  adminFamilyGroupsList?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('button.transfer-owner-btn');
+    if (!btn) return;
+    const groupId = btn.getAttribute('data-group');
+    const select = adminFamilyGroupsList.querySelector(
+      `select.transfer-owner-select[data-group="${groupId}"]`
+    );
+    const removePrevBox = adminFamilyGroupsList.querySelector(
+      `input.transfer-remove-prev[data-group="${groupId}"]`
+    );
+    const newOwnerUserId = select?.value;
+    const removePreviousOwner = Boolean(removePrevBox?.checked);
+    if (!groupId || !newOwnerUserId) return;
+
+    if (
+      !confirm(
+        `¿Confirmas transferir la titularidad de pagos de este Plan Familiar al integrante seleccionado? (No se compartirá ningún historial de chat ni dato médico).`
+      )
+    ) {
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/family-groups/${encodeURIComponent(groupId)}/transfer-owner`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newOwnerUserId, removePreviousOwner }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'No se pudo transferir la titularidad.', true);
+      } else {
+        showFeedback(data.message || 'Titularidad transferida correctamente.', false);
+        await refreshAll();
+      }
+    } catch {
+      showFeedback('Error de red al transferir titularidad.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   previewInactiveBtn?.addEventListener('click', () => void runInactivityCheck(true));
   sendInactiveNowBtn?.addEventListener('click', () => void runInactivityCheck(false));

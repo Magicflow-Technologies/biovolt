@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { PeruRegion, TrafficLight, UserStatus } from '../db/types.js';
+import type { FamilyPlanService } from '../family/familyPlanService.js';
 import type { WhatsAppProvider } from '../whatsapp/types.js';
 import {
   hashPassword,
@@ -63,6 +64,7 @@ export const webRegistrationSchema = z.object({
       message: 'Debes aceptar el consentimiento informado (Ley N.° 29733).',
     }),
   }),
+  inviteToken: z.string().trim().max(120).optional(),
 });
 
 export type WebRegistrationPayload = z.infer<typeof webRegistrationSchema>;
@@ -298,6 +300,7 @@ export interface WebRoutesOptions {
   templateLanguageCode?: string;
   sessionSecret?: string;
   isProduction?: boolean;
+  familyService?: FamilyPlanService;
 }
 
 async function sendStaticFile(
@@ -459,14 +462,40 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
         );
       }
 
+      // Si llegó por invitación de Plan Familiar (?invite=...), activar su cupo automáticamente
+      let familyInviteClaimed = false;
+      let effectiveStatus = evaluation.status;
+      let responseMessage = evaluation.message;
+      if (saved.userId && data.inviteToken && options.familyService) {
+        try {
+          const claim = await options.familyService.claimFamilyInvite({
+            inviteToken: data.inviteToken,
+            userId: saved.userId,
+            trafficLight: evaluation.trafficLight,
+          });
+          if (claim.claimed) {
+            familyInviteClaimed = true;
+            effectiveStatus = 'ONBOARDING';
+            responseMessage =
+              '¡Tu cupo del Plan Familiar quedó activado con chat 100 % privado! Ya no necesitas pagar nada: entra a WhatsApp para iniciar tu Día 1.';
+          }
+        } catch (invErr) {
+          req.log.error(
+            { err: invErr, userId: saved.userId },
+            'No se pudo reclamar invitación familiar tras registro'
+          );
+        }
+      }
+
       return reply.code(201).send({
         trafficLight: evaluation.trafficLight,
-        status: evaluation.status,
+        status: effectiveStatus,
         normalizedPhone,
         canProceedToWhatsApp: evaluation.canProceedToWhatsApp,
         whatsappUrl,
         welcomeTemplateSent,
-        message: evaluation.message,
+        familyInviteClaimed,
+        message: responseMessage,
       });
     } catch (err) {
       req.log.error({ err }, 'Error guardando registro web en Supabase');

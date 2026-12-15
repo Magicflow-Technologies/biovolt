@@ -5,6 +5,10 @@ import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { ProactiveFollowupService } from '../agent/proactive/proactiveFollowupService.js';
 import type { PlanType, TrafficLight, UserRecord, UserStatus } from '../db/types.js';
+import {
+  normalizePeruPhoneNumber,
+  type FamilyPlanService,
+} from '../family/familyPlanService.js';
 import type { WhatsAppProvider } from '../whatsapp/types.js';
 import {
   ADMIN_SESSION_COOKIE,
@@ -51,6 +55,10 @@ const adminUserActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('SET_PASSWORD'),
     newPassword: z.string().min(6, 'Mínimo 6 caracteres').max(72),
+  }),
+  z.object({
+    action: z.literal('CHANGE_PHONE'),
+    newPhoneNumber: z.string().trim().min(9, 'Número inválido').max(20),
   }),
 ]);
 
@@ -102,6 +110,7 @@ export interface AdminOverviewData {
 export interface AdminStore {
   listUsersWithProfiles(): Promise<AdminUserRow[]>;
   getUserById(userId: string): Promise<UserRecord | null>;
+  findUserByPhone?(phoneNumber: string): Promise<UserRecord | null>;
   updateUserFields(userId: string, fields: Partial<UserRecord>): Promise<UserRecord>;
   deleteUserById(userId: string): Promise<void>;
   getOverviewMetrics(): Promise<Omit<AdminOverviewData, 'counts'>>;
@@ -190,6 +199,16 @@ export class SupabaseAdminStore implements AdminStore {
       .from('users')
       .select('*')
       .eq('id', userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data as UserRecord | null;
+  }
+
+  async findUserByPhone(phoneNumber: string): Promise<UserRecord | null> {
+    const { data, error } = await this.supabase
+      .from('users')
+      .select('*')
+      .eq('phone_number', phoneNumber)
       .maybeSingle();
     if (error) throw new Error(error.message);
     return data as UserRecord | null;
@@ -289,6 +308,7 @@ export interface AdminRoutesOptions {
   store: AdminStore;
   whatsappProvider: Pick<WhatsAppProvider, 'sendTextMessage'>;
   proactiveService?: ProactiveFollowupService;
+  familyService?: FamilyPlanService;
   adminPassword: string;
   sessionSecret: string;
   isProduction: boolean;
@@ -577,9 +597,43 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
       updates = {
         password_hash: hashPassword(payload.newPassword),
       };
+    } else if (payload.action === 'CHANGE_PHONE') {
+      const normalized = normalizePeruPhoneNumber(payload.newPhoneNumber);
+      if (normalized.length < 10 || normalized.length > 15) {
+        return reply
+          .code(400)
+          .send({ error: 'Ingresa un número de WhatsApp válido (ej. 987654321 o 51987654321).' });
+      }
+      if (options.store.findUserByPhone) {
+        const collision = await options.store.findUserByPhone(normalized);
+        if (collision && collision.id !== existing.id) {
+          return reply
+            .code(409)
+            .send({ error: 'Ese número ya pertenece a otro usuario registrado.' });
+        }
+      }
+      updates = {
+        phone_number: normalized,
+      };
     }
 
     const updated = await options.store.updateUserFields(existing.id, updates);
+
+    // Sincronizar grupo familiar si se activó en PLAN_FAMILIAR o se pausó un titular
+    if (options.familyService) {
+      try {
+        if (payload.action === 'ACTIVATE_PLAN' && payload.planType === 'PLAN_FAMILIAR') {
+          await options.familyService.activateOrRenewFamilyGroupForOwner({
+            ownerUserId: existing.id,
+            durationDays: payload.days,
+          });
+        } else if (payload.action === 'PAUSE') {
+          await options.familyService.pauseFamilyGroupForOwner(existing.id);
+        }
+      } catch (err) {
+        req.log.error({ err, userId: existing.id }, 'Error sincronizando grupo familiar desde Admin');
+      }
+    }
     const sanitizedDetails =
       payload.action === 'SET_PASSWORD'
         ? { passwordReset: true }
@@ -707,6 +761,68 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
         const message =
           err instanceof Error ? err.message : 'Error consultando inactividad de usuarios.';
         return reply.code(500).send({ error: message });
+      }
+    }
+  );
+
+  // Gestión Admin de Grupos Familiares (SOLO control de pagos/titular — CERO datos clínicos ni chats)
+  app.get('/api/admin/family-groups', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+    if (!options.familyService) {
+      return reply.code(200).send({ groups: [] });
+    }
+    try {
+      const groups = await options.familyService.listAllFamilyGroupsForAdmin();
+      return reply.code(200).send({ groups });
+    } catch {
+      return reply.code(200).send({ groups: [] });
+    }
+  });
+
+  const transferOwnerSchema = z.object({
+    newOwnerUserId: z.string().min(1, 'Selecciona el nuevo titular'),
+    removePreviousOwner: z.boolean().default(false),
+  });
+
+  app.post(
+    '/api/admin/family-groups/:groupId/transfer-owner',
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+      if (!options.familyService) {
+        return reply.code(503).send({ error: 'Servicio de Plan Familiar no disponible.' });
+      }
+
+      const params = req.params as { groupId: string };
+      const parsed = transferOwnerSchema.safeParse(extractJsonBody(req));
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ error: parsed.error.issues[0]?.message ?? 'Datos de transferencia inválidos.' });
+      }
+
+      try {
+        const result = await options.familyService.transferGroupOwnership({
+          groupId: params.groupId,
+          newOwnerUserId: parsed.data.newOwnerUserId,
+          removePreviousOwner: parsed.data.removePreviousOwner,
+        });
+
+        await options.store.logAdminAction(parsed.data.newOwnerUserId, 'TRANSFER_FAMILY_OWNER', {
+          groupId: params.groupId,
+          previousOwnerUserId: result.previousOwnerUserId,
+          newOwnerUserId: result.newOwnerUserId,
+          removePreviousOwner: parsed.data.removePreviousOwner,
+        });
+
+        return reply.code(200).send({
+          ok: true,
+          message:
+            'Titularidad de pagos transferida correctamente. El historial privado de cada integrante permanece aislado.',
+          ...result,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'No se pudo transferir la titularidad.';
+        return reply.code(400).send({ error: msg });
       }
     }
   );

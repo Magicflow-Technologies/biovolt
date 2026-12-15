@@ -6,6 +6,10 @@ import { evaluateClinicalGuardrails } from '../agent/guardrails/clinicalGuardrai
 import type { LabFlagCode } from '../config/constants.js';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { BiologicalProfileRecord, UserRecord } from '../db/types.js';
+import {
+  normalizePeruPhoneNumber,
+  type FamilyPlanService,
+} from '../family/familyPlanService.js';
 import { buildPersonalizedCuriousFacts } from './curiousFacts.js';
 import {
   clearSessionCookie,
@@ -21,6 +25,17 @@ import {
 const portalLoginSchema = z.object({
   email: z.string().trim().email('Ingresa un correo electrónico válido'),
   password: z.string().min(1, 'Ingresa tu contraseña'),
+});
+
+const changePhoneSchema = z.object({
+  currentPassword: z.string().min(1, 'Ingresa tu contraseña actual para confirmar'),
+  newPhoneNumber: z.string().trim().min(9, 'Ingresa un número de WhatsApp válido').max(20),
+});
+
+const assignFamilySeatSchema = z.object({
+  seatNumber: z.coerce.number().int().min(2).max(6),
+  memberName: z.string().trim().min(2, 'Ingresa el nombre del familiar').max(80),
+  memberPhone: z.string().trim().min(9, 'Ingresa el número de WhatsApp del familiar').max(20),
 });
 
 export interface PortalStatsSummary {
@@ -43,6 +58,8 @@ export interface PortalPaymentItem {
 export interface PortalStore {
   findUserByEmail(email: string): Promise<UserRecord | null>;
   findUserById(userId: string): Promise<UserRecord | null>;
+  findUserByPhone?(phoneNumber: string): Promise<UserRecord | null>;
+  updateUserPhoneNumber?(userId: string, newPhoneNumber: string): Promise<UserRecord>;
   getProfileByUserId(userId: string): Promise<BiologicalProfileRecord | null>;
   getConfirmedLabFlags(userId: string): Promise<LabFlagCode[]>;
   getUserStats(userId: string): Promise<PortalStatsSummary>;
@@ -71,6 +88,39 @@ export class SupabasePortalStore implements PortalStore {
       .maybeSingle();
     if (error) throw new Error(error.message);
     return data as UserRecord | null;
+  }
+
+  async findUserByPhone(phoneNumber: string): Promise<UserRecord | null> {
+    const { data, error } = await this.supabase
+      .from('users')
+      .select('*')
+      .eq('phone_number', phoneNumber)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data as UserRecord | null;
+  }
+
+  async updateUserPhoneNumber(userId: string, newPhoneNumber: string): Promise<UserRecord> {
+    const { data, error } = await this.supabase
+      .from('users')
+      .update({ phone_number: newPhoneNumber })
+      .eq('id', userId)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+
+    // Mantener sincronizado el teléfono en membresías activas de grupo familiar (si existe)
+    try {
+      await this.supabase
+        .from('family_group_members')
+        .update({ invited_phone: newPhoneNumber })
+        .eq('user_id', userId)
+        .eq('status', 'ACTIVE');
+    } catch {
+      // Si la migración 0008 aún no corrió, no bloquear la actualización principal
+    }
+
+    return data as UserRecord;
   }
 
   async getProfileByUserId(userId: string): Promise<BiologicalProfileRecord | null> {
@@ -162,6 +212,8 @@ export class SupabasePortalStore implements PortalStore {
 export interface PortalRoutesOptions {
   webDir: string;
   store: PortalStore;
+  familyService?: FamilyPlanService;
+  appPublicUrl?: string;
   sessionSecret: string;
   isProduction: boolean;
   whatsappBotNumber: string;
@@ -284,6 +336,17 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
     const payments = options.store.getUserPayments
       ? await options.store.getUserPayments(user.id)
       : [];
+    let family = null;
+    if (options.familyService) {
+      try {
+        family = await options.familyService.getUserFamilySummary(
+          user.id,
+          options.appPublicUrl ?? 'https://biovolt.dashbportal.com'
+        );
+      } catch {
+        family = null;
+      }
+    }
     const guardrails = evaluateClinicalGuardrails(user, profile, labFlags);
     const curiousFacts = buildPersonalizedCuriousFacts(user, profile, labFlags, guardrails);
 
@@ -356,7 +419,101 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
       },
       curiousFacts,
       payments,
+      family,
       whatsappUrl: botDigits ? `https://wa.me/${botDigits}` : null,
     });
+  });
+
+  // Cambio de número de WhatsApp propio (misma persona -> mantiene 100 % del historial y ficha)
+  app.post('/api/portal/change-phone', async (req: FastifyRequest, reply: FastifyReply) => {
+    const cookieVal = getCookieFromRequest(req, USER_SESSION_COOKIE);
+    const session = verifySessionToken(cookieVal, options.sessionSecret, 'user');
+    if (!session) {
+      return reply.code(401).send({ error: 'Sesión no iniciada o expirada.' });
+    }
+
+    if (!options.store.updateUserPhoneNumber || !options.store.findUserByPhone) {
+      return reply.code(503).send({ error: 'Actualización de número no disponible.' });
+    }
+
+    const parsed = changePhoneSchema.safeParse(extractJsonBody(req));
+    if (!parsed.success) {
+      return reply
+        .code(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' });
+    }
+
+    const user = await options.store.findUserById(session.sub);
+    if (!user) {
+      clearSessionCookie(reply, USER_SESSION_COOKIE);
+      return reply.code(401).send({ error: 'Usuario no encontrado.' });
+    }
+
+    if (!user.password_hash || !verifyPassword(parsed.data.currentPassword, user.password_hash)) {
+      return reply
+        .code(401)
+        .send({ error: 'La contraseña actual es incorrecta. Verifícala para actualizar tu número.' });
+    }
+
+    const normalizedPhone = normalizePeruPhoneNumber(parsed.data.newPhoneNumber);
+    if (normalizedPhone.length < 10 || normalizedPhone.length > 15) {
+      return reply
+        .code(400)
+        .send({ error: 'Ingresa un número de WhatsApp válido (ej. 987654321 o 51987654321).' });
+    }
+
+    if (normalizedPhone === user.phone_number) {
+      return reply.code(400).send({ error: 'Ese ya es tu número de WhatsApp actual.' });
+    }
+
+    const collision = await options.store.findUserByPhone(normalizedPhone);
+    if (collision && collision.id !== user.id) {
+      return reply.code(409).send({
+        error:
+          'Ese número de WhatsApp ya pertenece a otra cuenta en BioVolt. Si es un error, escríbenos por soporte.',
+      });
+    }
+
+    const updated = await options.store.updateUserPhoneNumber(user.id, normalizedPhone);
+    return reply.code(200).send({
+      ok: true,
+      phoneNumber: updated.phone_number,
+      message:
+        '¡Listo! Tu número de WhatsApp fue actualizado conservando todo tu historial, ficha biológica y suscripción.',
+    });
+  });
+
+  // Gestión de cupos del Plan Familiar (solo Titular)
+  app.post('/api/portal/family/assign-seat', async (req: FastifyRequest, reply: FastifyReply) => {
+    const cookieVal = getCookieFromRequest(req, USER_SESSION_COOKIE);
+    const session = verifySessionToken(cookieVal, options.sessionSecret, 'user');
+    if (!session) {
+      return reply.code(401).send({ error: 'Sesión no iniciada o expirada.' });
+    }
+
+    if (!options.familyService) {
+      return reply.code(503).send({ error: 'Gestión de Plan Familiar no disponible.' });
+    }
+
+    const parsed = assignFamilySeatSchema.safeParse(extractJsonBody(req));
+    if (!parsed.success) {
+      return reply
+        .code(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Datos de acompañante inválidos.' });
+    }
+
+    try {
+      const result = await options.familyService.assignOrReplaceSeat({
+        ownerUserId: session.sub,
+        seatNumber: parsed.data.seatNumber,
+        memberName: parsed.data.memberName,
+        memberPhone: parsed.data.memberPhone,
+        appPublicUrl: options.appPublicUrl ?? 'https://biovolt.dashbportal.com',
+      });
+      return reply.code(200).send({ ok: true, ...result });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo asignar el cupo familiar.';
+      return reply.code(400).send({ error: msg });
+    }
   });
 }
