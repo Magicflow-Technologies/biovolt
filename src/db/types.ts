@@ -62,6 +62,7 @@ export interface BiologicalProfileRecord {
   user_id: string;
   age: number | null;
   sex: 'M' | 'F' | 'OTRO' | null;
+  country?: string | null;
   region_peru: PeruRegion | null;
   weight_kg?: number | null;
   waist_reference?: string | null;

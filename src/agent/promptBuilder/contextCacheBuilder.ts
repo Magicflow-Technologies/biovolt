@@ -44,8 +44,15 @@ export interface BuiltPromptMessages {
  * 3. `messages` (HISTORIAL ACOTADO): últimos 10–12 mensajes + turno actual.
  */
 export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromptMessages {
+  const rawCountry = (input.profile.country ?? '').trim();
+  const isPeru =
+    !rawCountry || rawCountry.toLowerCase() === 'perú' || rawCountry.toLowerCase() === 'peru';
+  const effectiveCountry = isPeru ? 'Perú' : rawCountry;
+
   const { orderedPrimary, orderedSecondary, staticSystemContent } =
-    input.skillLoader.getStaticPromptBundle(input.primarySkills, input.secondarySkills);
+    input.skillLoader.getStaticPromptBundle(input.primarySkills, input.secondarySkills, {
+      includeInternationalAdaptation: !isPeru,
+    });
 
   const dynamicLines: string[] = [
     '=== CONTEXTO DINÁMICO DEL USUARIO (NO CACHEABLE) ===',
@@ -60,7 +67,8 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
     '### FICHA BIOLÓGICA VIVA (DATOS YA CARGADOS DE BD POR TELÉFONO — NO VOLVER A PREGUNTAR LO QUE YA FIGURA COMPLETO)',
     `- Edad: ${input.profile.age ?? 'No registrada'}`,
     `- Sexo: ${input.profile.sex ?? 'No registrado'}`,
-    `- Región Perú: ${input.profile.region_peru ?? 'No registrada'}`,
+    `- País: ${effectiveCountry}`,
+    ...(isPeru ? [`- Región Perú: ${input.profile.region_peru ?? 'No registrada'}`] : []),
     `- Peso aproximado: ${input.profile.weight_kg ? `${input.profile.weight_kg} kg` : 'No registrado aún'}`,
     `- Referencia de cintura: ${input.profile.waist_reference ?? 'No registrada'}`,
     `- Nivel de alimentación acordado: ${input.profile.diet_intensity ?? 'Pendiente de recomendar/elegir'}`,

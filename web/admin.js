@@ -201,7 +201,9 @@
               <strong>${escapeHtml(u.fullName)}</strong>
               <div style="color: var(--muted); font-size:0.82rem">+${escapeHtml(u.phoneNumber)}</div>
               ${u.email ? `<div style="color: var(--primary); font-size:0.78rem">${escapeHtml(u.email)}</div>` : ''}
-              <div style="color: var(--muted); font-size:0.78rem">${escapeHtml(u.regionPeru || 'Sin región')}${u.age ? ` · ${u.age} años` : ''}</div>
+              <div style="color: var(--muted); font-size:0.78rem">${escapeHtml(
+                u.country ? (u.regionPeru ? `${u.country} · ${u.regionPeru}` : u.country) : (u.regionPeru || 'Sin país')
+              )}${u.age ? ` · ${u.age} años` : ''}</div>
             </td>
             <td>
               <span class="badge badge-neutral">${escapeHtml(u.status)}</span>

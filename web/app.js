@@ -83,8 +83,43 @@
   const submitBtn = document.getElementById('submitBtn');
   const errorBox = document.getElementById('formError');
   const resultPanel = document.getElementById('resultPanel');
+  const countrySelect = document.getElementById('country');
+  const regionPeruGroup = document.getElementById('regionPeruGroup');
+  const regionPeruSelect = document.getElementById('regionPeru');
+  const phoneInput = document.getElementById('phoneNumber');
   const urlParams = new URLSearchParams(window.location.search);
   const inviteToken = (urlParams.get('invite') || '').trim();
+
+  const COUNTRY_PHONE_PLACEHOLDERS = {
+    'Perú': 'Ej. +51 900 123 456',
+    Colombia: 'Ej. +57 300 123 4567',
+    'México': 'Ej. +52 55 1234 5678',
+    Chile: 'Ej. +56 9 1234 5678',
+    Ecuador: 'Ej. +593 99 123 4567',
+    Argentina: 'Ej. +54 9 11 1234 5678',
+    Bolivia: 'Ej. +591 700 12345',
+    Uruguay: 'Ej. +598 99 123 456',
+    Paraguay: 'Ej. +595 981 123 456',
+    'España': 'Ej. +34 600 123 456',
+    'Estados Unidos': 'Ej. +1 305 555 0199',
+  };
+
+  function syncCountryRegionVisibility() {
+    if (!countrySelect || !regionPeruGroup || !regionPeruSelect) return;
+    const isPeru = countrySelect.value === 'Perú';
+    regionPeruGroup.hidden = !isPeru;
+    regionPeruSelect.required = isPeru;
+    if (!isPeru) {
+      regionPeruSelect.value = '';
+    }
+    if (phoneInput) {
+      phoneInput.placeholder =
+        COUNTRY_PHONE_PLACEHOLDERS[countrySelect.value] || 'Ej. +51 900 123 456';
+    }
+  }
+
+  countrySelect?.addEventListener('change', syncCountryRegionVisibility);
+  syncCountryRegionVisibility();
 
   // Si entran directo a /registro o con invitación familiar (?invite=...), desplazar al formulario
   if (window.location.pathname === '/registro' || inviteToken) {
@@ -191,7 +226,9 @@
     const passwordConfirm = document.getElementById('passwordConfirm').value;
     const ageRaw = document.getElementById('age').value.trim();
     const sex = document.getElementById('sex').value;
+    const country = document.getElementById('country').value;
     const regionPeru = document.getElementById('regionPeru').value;
+    const isPeru = country === 'Perú';
     const primaryGoal = document.getElementById('primaryGoal').value;
     const medicationsRaw = document.getElementById('medications').value.trim();
     const acceptedConsent = document.getElementById('acceptedConsent').checked;
@@ -220,8 +257,12 @@
       showError('Por favor ingresa una edad válida.');
       return;
     }
-    if (!sex || !regionPeru || !primaryGoal) {
-      showError('Completa sexo, zona/clima y tu objetivo principal.');
+    if (!sex || !country || !primaryGoal) {
+      showError('Completa sexo, país y tu objetivo principal.');
+      return;
+    }
+    if (isPeru && !regionPeru) {
+      showError('Selecciona tu región del Perú (Costa, Sierra o Selva).');
       return;
     }
     if (!acceptedConsent) {
@@ -254,7 +295,8 @@
           password,
           age: Number(ageRaw),
           sex,
-          regionPeru,
+          country,
+          regionPeru: isPeru ? regionPeru : null,
           primaryGoal,
           conditions,
           medications,

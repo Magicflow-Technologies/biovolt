@@ -196,7 +196,13 @@
     const profileBits = [
       data.user.email ? data.user.email : null,
       data.profile.age ? `${data.profile.age} años` : null,
-      data.profile.regionPeru ? `Zona ${data.profile.regionPeru}` : null,
+      data.profile.country
+        ? data.profile.regionPeru
+          ? `${data.profile.country} (${data.profile.regionPeru})`
+          : data.profile.country
+        : data.profile.regionPeru
+          ? `Zona ${data.profile.regionPeru}`
+          : null,
       `+${data.user.phoneNumber}`,
     ].filter(Boolean);
     document.getElementById('profileSummary').textContent = profileBits.join(' · ');

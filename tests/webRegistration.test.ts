@@ -1,6 +1,9 @@
 import path from 'node:path';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
+import { evaluateClinicalGuardrails } from '../src/agent/guardrails/clinicalGuardrails.js';
+import { SkillLoader } from '../src/agent/loader/skillLoader.js';
+import { buildContextCachedMessages } from '../src/agent/promptBuilder/contextCacheBuilder.js';
 import {
   evaluateWebTrafficLight,
   normalizeWhatsAppPhone,
@@ -164,6 +167,126 @@ describe('Web Landing + Registro + Semáforo Clínico', () => {
     });
     expect(noConsentRes.statusCode).toBe(400);
 
+    // 5. Registro internacional (Colombia sin regionPeru) -> válido con regionPeru = null
+    const intlRes = await app.inject({
+      method: 'POST',
+      url: '/api/register',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({
+        fullName: 'Laura Gómez',
+        phoneNumber: '+57 300 123 4567',
+        email: 'laura@example.co',
+        password: 'miClaveSegura123',
+        age: 29,
+        sex: 'F',
+        country: 'Colombia',
+        regionPeru: null,
+        primaryGoal: 'Bajar de peso y reducir barriga',
+        conditions: [],
+        medications: [],
+        acceptedConsent: true,
+      }),
+    });
+    expect(intlRes.statusCode).toBe(201);
+    expect(intlRes.json().normalizedPhone).toBe('573001234567');
+    expect(savedRecords.at(-1)?.country).toBe('Colombia');
+    expect(savedRecords.at(-1)?.regionPeru).toBeNull();
+
+    // 6. Registro en Perú SIN regionPeru -> 400
+    const peruNoRegionRes = await app.inject({
+      method: 'POST',
+      url: '/api/register',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({
+        fullName: 'Pedro Sin Region',
+        phoneNumber: '900123456',
+        email: 'pedro@example.pe',
+        password: 'miClaveSegura123',
+        age: 35,
+        sex: 'M',
+        country: 'Perú',
+        primaryGoal: 'Bajar de peso',
+        conditions: [],
+        medications: [],
+        acceptedConsent: true,
+      }),
+    });
+    expect(peruNoRegionRes.statusCode).toBe(400);
+
     await app.close();
+  });
+
+  it('inyecta el skill de adaptación internacional SOLO cuando el país es distinto de Perú', async () => {
+    const loader = new SkillLoader(path.resolve(process.cwd(), 'agent'));
+    await loader.loadAll();
+
+    const now = new Date().toISOString();
+    const baseUser = {
+      id: 'u-intl-1',
+      phone_number: '525512345678',
+      full_name: 'Carlos',
+      status: 'ACTIVO_FASE_1' as const,
+      traffic_light: 'VERDE' as const,
+      phase_started_at: now,
+      next_evaluation_at: null,
+      baseline_locked: true,
+      lead_message_count: 0,
+      plan_type: 'PLAN_BASICO' as const,
+      subscription_status: 'ACTIVE' as const,
+      subscription_expires_at: null,
+      monthly_message_count: 1,
+      quota_reset_at: now,
+      created_at: now,
+      updated_at: now,
+    };
+
+    const mxProfile = {
+      id: 'p-mx',
+      user_id: baseUser.id,
+      age: 36,
+      sex: 'M' as const,
+      country: 'México',
+      region_peru: null,
+      baseline_conditions: [],
+      medications: [],
+      dietary_preferences: {},
+      current_goals: 'Bajar de peso',
+      pending_profile_confirmations: [],
+      created_at: now,
+      updated_at: now,
+    };
+
+    const mxPrompt = buildContextCachedMessages({
+      skillLoader: loader,
+      primarySkills: ['03-alimentacion-alta-densidad'],
+      secondarySkills: [],
+      user: baseUser,
+      profile: mxProfile,
+      labFlags: [],
+      guardrails: evaluateClinicalGuardrails(baseUser, mxProfile, []),
+      recentMessages: [],
+      currentUserMessage: '¿Qué puedo almorzar hoy?',
+    });
+
+    expect(mxPrompt.messages[0]?.content).toContain('ADAPTACIÓN CULTURAL Y GASTRONÓMICA INTERNACIONAL');
+    expect(mxPrompt.messages[1]?.content).toContain('- País: México');
+    expect(mxPrompt.messages[1]?.content).not.toContain('Región Perú:');
+
+    const peProfile = { ...mxProfile, country: 'Perú', region_peru: 'Costa' as const };
+    const pePrompt = buildContextCachedMessages({
+      skillLoader: loader,
+      primarySkills: ['03-alimentacion-alta-densidad'],
+      secondarySkills: [],
+      user: baseUser,
+      profile: peProfile,
+      labFlags: [],
+      guardrails: evaluateClinicalGuardrails(baseUser, peProfile, []),
+      recentMessages: [],
+      currentUserMessage: '¿Qué puedo almorzar hoy?',
+    });
+
+    expect(pePrompt.messages[0]?.content).not.toContain('ADAPTACIÓN CULTURAL Y GASTRONÓMICA INTERNACIONAL');
+    expect(pePrompt.messages[1]?.content).toContain('- País: Perú');
+    expect(pePrompt.messages[1]?.content).toContain('- Región Perú: Costa');
   });
 });

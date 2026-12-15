@@ -48,24 +48,36 @@ const YELLOW_CONDITIONS = new Set<string>([
   'estres_cronico_insomnio',
 ]);
 
-export const webRegistrationSchema = z.object({
-  fullName: z.string().trim().min(2, 'Ingresa tu nombre completo').max(80),
-  phoneNumber: z.string().trim().min(7, 'Ingresa un número de WhatsApp válido').max(25),
-  email: z.string().trim().email('Ingresa un correo electrónico válido').max(120),
-  password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres').max(72),
-  age: z.coerce.number().int().min(1).max(120),
-  sex: z.enum(['M', 'F', 'OTRO']),
-  regionPeru: z.enum(['Costa', 'Sierra', 'Selva']),
-  primaryGoal: z.string().trim().min(3).max(160),
-  conditions: z.array(z.enum(ALLOWED_WEB_CONDITIONS)).default([]),
-  medications: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
-  acceptedConsent: z.literal(true, {
-    errorMap: () => ({
-      message: 'Debes aceptar el consentimiento informado (Ley N.° 29733).',
+export const webRegistrationSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Ingresa tu nombre completo').max(80),
+    phoneNumber: z.string().trim().min(7, 'Ingresa un número de WhatsApp válido').max(25),
+    email: z.string().trim().email('Ingresa un correo electrónico válido').max(120),
+    password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres').max(72),
+    age: z.coerce.number().int().min(1).max(120),
+    sex: z.enum(['M', 'F', 'OTRO']),
+    country: z.string().trim().min(2, 'Selecciona tu país').max(60).default('Perú'),
+    regionPeru: z.enum(['Costa', 'Sierra', 'Selva']).nullable().optional(),
+    primaryGoal: z.string().trim().min(3).max(160),
+    conditions: z.array(z.enum(ALLOWED_WEB_CONDITIONS)).default([]),
+    medications: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+    acceptedConsent: z.literal(true, {
+      errorMap: () => ({
+        message: 'Debes aceptar el consentimiento informado de privacidad.',
+      }),
     }),
-  }),
-  inviteToken: z.string().trim().max(120).optional(),
-});
+    inviteToken: z.string().trim().max(120).optional(),
+  })
+  .superRefine((val, ctx) => {
+    const isPeru = val.country.trim().toLowerCase() === 'perú' || val.country.trim().toLowerCase() === 'peru';
+    if (isPeru && !val.regionPeru) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['regionPeru'],
+        message: 'Selecciona tu región del Perú (Costa, Sierra o Selva).',
+      });
+    }
+  });
 
 export type WebRegistrationPayload = z.infer<typeof webRegistrationSchema>;
 
@@ -140,7 +152,8 @@ export interface WebRegistrationPersistence {
     passwordHash: string;
     age: number;
     sex: 'M' | 'F' | 'OTRO';
-    regionPeru: PeruRegion;
+    country: string;
+    regionPeru: PeruRegion | null;
     primaryGoal: string;
     conditions: string[];
     medications: string[];
@@ -165,7 +178,8 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
     passwordHash: string;
     age: number;
     sex: 'M' | 'F' | 'OTRO';
-    regionPeru: PeruRegion;
+    country: string;
+    regionPeru: PeruRegion | null;
     primaryGoal: string;
     conditions: string[];
     medications: string[];
@@ -268,6 +282,7 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
           user_id: userId,
           age: input.age,
           sex: input.sex,
+          country: input.country,
           region_peru: input.regionPeru,
           baseline_conditions: Array.from(new Set(input.conditions)),
           medications: input.medications,
@@ -369,9 +384,15 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
     const normalizedPhone = normalizeWhatsAppPhone(data.phoneNumber);
     if (!normalizedPhone) {
       return reply.code(400).send({
-        error: 'Ingresa un número de WhatsApp válido (ej. 941523331 o +51 941523331).',
+        error:
+          'Ingresa un número de WhatsApp válido con código de país (ej. +51 900 123 456, +57 300 123 4567).',
       });
     }
+
+    const isPeru =
+      data.country.trim().toLowerCase() === 'perú' || data.country.trim().toLowerCase() === 'peru';
+    const normalizedCountry = isPeru ? 'Perú' : data.country.trim();
+    const effectiveRegionPeru: PeruRegion | null = isPeru ? (data.regionPeru ?? null) : null;
 
     const evaluation = evaluateWebTrafficLight(data.conditions, data.age);
     const passwordHash = hashPassword(data.password);
@@ -384,7 +405,8 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
         passwordHash,
         age: data.age,
         sex: data.sex,
-        regionPeru: data.regionPeru,
+        country: normalizedCountry,
+        regionPeru: effectiveRegionPeru,
         primaryGoal: data.primaryGoal,
         conditions: data.conditions,
         medications: data.medications,

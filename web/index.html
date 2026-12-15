@@ -607,14 +607,33 @@
                   </div>
 
                   <div class="field">
-                    <label for="regionPeru">Zona / Clima donde vives *</label>
-                    <select id="regionPeru" name="regionPeru" required>
-                      <option value="">Selecciona…</option>
-                      <option value="Costa">Costa (clima cálido / mar)</option>
-                      <option value="Sierra">Sierra (altura / clima frío)</option>
-                      <option value="Selva">Selva (clima tropical)</option>
+                    <label for="country">País *</label>
+                    <select id="country" name="country" required>
+                      <option value="">Selecciona tu país…</option>
+                      <option value="Perú">Perú</option>
+                      <option value="Colombia">Colombia</option>
+                      <option value="México">México</option>
+                      <option value="Chile">Chile</option>
+                      <option value="Ecuador">Ecuador</option>
+                      <option value="Argentina">Argentina</option>
+                      <option value="Bolivia">Bolivia</option>
+                      <option value="Uruguay">Uruguay</option>
+                      <option value="Paraguay">Paraguay</option>
+                      <option value="España">España</option>
+                      <option value="Estados Unidos">Estados Unidos</option>
+                      <option value="Otro país">Otro país</option>
                     </select>
                   </div>
+                </div>
+
+                <div id="regionPeruGroup" class="field" hidden>
+                  <label for="regionPeru">Región del Perú *</label>
+                  <select id="regionPeru" name="regionPeru">
+                    <option value="">Selecciona tu región…</option>
+                    <option value="Costa">Costa</option>
+                    <option value="Sierra">Sierra</option>
+                    <option value="Selva">Selva</option>
+                  </select>
                 </div>
 
                 <div class="field">

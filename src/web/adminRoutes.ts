@@ -66,6 +66,7 @@ export type AdminUserActionPayload = z.infer<typeof adminUserActionSchema>;
 
 export interface AdminUserRow {
   user: UserRecord;
+  country?: string | null;
   regionPeru: string | null;
   age: number | null;
   currentGoals: string | null;
@@ -125,7 +126,7 @@ export class SupabaseAdminStore implements AdminStore {
       this.supabase.from('users').select('*').order('updated_at', { ascending: false }).limit(500),
       this.supabase
         .from('biological_profiles')
-        .select('user_id, region_peru, age, current_goals, baseline_conditions'),
+        .select('user_id, country, region_peru, age, current_goals, baseline_conditions'),
       this.supabase
         .from('user_lab_flags')
         .select('user_id, flag_code')
@@ -146,6 +147,7 @@ export class SupabaseAdminStore implements AdminStore {
     const profileByUser = new Map<
       string,
       {
+        country: string | null;
         region_peru: string | null;
         age: number | null;
         current_goals: string | null;
@@ -155,6 +157,7 @@ export class SupabaseAdminStore implements AdminStore {
 
     for (const p of profilesRes.data ?? []) {
       profileByUser.set(String(p.user_id), {
+        country: (p.country as string | null) ?? null,
         region_peru: (p.region_peru as string | null) ?? null,
         age: typeof p.age === 'number' ? p.age : null,
         current_goals: (p.current_goals as string | null) ?? null,
@@ -184,6 +187,7 @@ export class SupabaseAdminStore implements AdminStore {
       const prof = profileByUser.get(user.id);
       return {
         user,
+        country: prof?.country ?? null,
         regionPeru: prof?.region_peru ?? null,
         age: prof?.age ?? null,
         currentGoals: prof?.current_goals ?? null,
@@ -369,6 +373,7 @@ function enrichUserQuota(
     lastUserMessageAt,
     neverChatted: !lastUserMessageAt,
     inactiveDays,
+    country: row.country ?? null,
     regionPeru: row.regionPeru,
     age: row.age,
     currentGoals: row.currentGoals,

@@ -18,6 +18,7 @@ export interface LoadedKnowledgeBase {
  */
 export class SkillLoader {
   private instructionsContent: string | null = null;
+  private internationalAdaptationContent: string | null = null;
   private readonly skillsMap = new Map<SkillId, string>();
   private loaded = false;
 
@@ -39,6 +40,15 @@ export class SkillLoader {
         throw new Error(`El skill obligatorio ${skillPath} está vacío.`);
       }
       this.skillsMap.set(skillId, content);
+    }
+
+    // Skill opcional de adaptación internacional (se anexa solo cuando country != Perú)
+    try {
+      const intlPath = path.join(this.agentDir, 'skills', '12-adaptacion-internacional.md');
+      const intlContent = await readFile(intlPath, 'utf-8');
+      this.internationalAdaptationContent = intlContent.trim() ? intlContent : null;
+    } catch {
+      this.internationalAdaptationContent = null;
     }
 
     this.loaded = true;
@@ -74,7 +84,8 @@ export class SkillLoader {
    */
   getStaticPromptBundle(
     primarySkills: readonly PrimarySkillId[],
-    secondarySkills: readonly SecondarySkillId[]
+    secondarySkills: readonly SecondarySkillId[],
+    options?: { includeInternationalAdaptation?: boolean }
   ): {
     orderedPrimary: PrimarySkillId[];
     orderedSecondary: SecondarySkillId[];
@@ -99,6 +110,12 @@ export class SkillLoader {
     for (const skillId of orderedSecondary) {
       sections.push(
         `\n\n=== CAPA 2 — SKILL COMPLEMENTARIO BAJO DEMANDA: ${skillId}.md ===\n${this.getSkill(skillId).trim()}`
+      );
+    }
+
+    if (options?.includeInternationalAdaptation && this.internationalAdaptationContent) {
+      sections.push(
+        `\n\n=== ADAPTACIÓN CULTURAL Y GASTRONÓMICA INTERNACIONAL ===\n${this.internationalAdaptationContent.trim()}`
       );
     }
 

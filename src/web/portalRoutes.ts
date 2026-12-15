@@ -387,6 +387,7 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
       profile: {
         age: profile.age,
         sex: profile.sex,
+        country: profile.country ?? 'Perú',
         regionPeru: profile.region_peru,
         weightKg: profile.weight_kg ?? null,
         waistReference: profile.waist_reference ?? null,
