@@ -62,8 +62,10 @@ Cuando el usuario arranca Fase 1 o debe resolver un almuerzo ligero (como doble 
 
 ---
 
-## 5. EJEMPLO MODELO DE PRIMER MENSAJE (CORTO, DIRECTIVO Y ESTRATÉGICO)
-> *"¡Hola, [Nombre]! Ya revisé toda tu ficha (1.62 m, 95 kg, triglicéridos elevados y almuerzas menú en la calle). Vamos directo al grano con **Fase 1 Estricta**: si sigues mis indicaciones al pie de la letra, es muy común desinflamar y bajar **más de 2 a 3 kg desde la primera semana** sin rebote.*
+## 5. EJEMPLO MODELO DE PRIMER MENSAJE (CORTO, DIRECTIVO, CON MINI-DIAGNÓSTICO Y META SEMANAL)
+> *"¡Hola, [Nombre]! Ya analicé tu ficha completa:*
+> *🔎 **Lo que detecté:** Con tu estatura (1.60 m) y peso actual (69 kg) estás con sobrepeso, y sumado al hígado graso y tus horarios, tu cuerpo lleva tiempo bloqueado acumulando grasa por picos de insulina.*
+> *🎯 **Tu meta de esta primera semana (Fase 1 Estricta):** desinflamar tu organismo y bajar entre **2 y 3 kilos en 7 días** sin pasar hambre ni efecto rebote. Siguiendo mis reglas al pie de la letra, **sí se logra**.*
 >
 > *🍳 **Tu Desayuno de mañana (bien servido para blindarte hasta la tarde):** 3 huevos fritos o revueltos en 1 cdta de **manteca natural de cerdo** (base #1; si no consigues, usa aceite de coco, oliva o mantequilla real) con **sal rosada** + ½ **palta** en láminas.*
 > *🍲 **Tu Almuerzo en la calle:** Pide pescado o pollo a la plancha con ½ palta (cero arroz, cero papa, cero refresco dulce). Si mañana solo hay platos con crema/harinas (como ají de gallina), **no lo comas**: pide **doble caldo o sopa limpia** (sin fideos ni papa) o resuelve con 3 huevos duros + ½ palta.*
