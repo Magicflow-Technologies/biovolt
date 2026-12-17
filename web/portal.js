@@ -26,21 +26,43 @@
   const supportMessageInput = document.getElementById('supportMessageInput');
   const supportSendBtn = document.getElementById('supportSendBtn');
   const supportFeedback = document.getElementById('supportFeedback');
-  const refreshSupportBtn = document.getElementById('refreshSupportBtn');
-  const supportUnreadDesktop = document.getElementById('supportUnreadDesktop');
-  const supportUnreadMobile = document.getElementById('supportUnreadMobile');
+  const supportFabWrap = document.getElementById('supportFabWrap');
+  const supportFabBtn = document.getElementById('supportFabBtn');
+  const supportWidget = document.getElementById('supportWidget');
+  const supportWidgetClose = document.getElementById('supportWidgetClose');
+  const supportUnreadBadge = document.getElementById('supportUnreadBadge');
 
-  const VALID_TABS = ['panel', 'ficha', 'capsulas', 'pagos', 'soporte'];
-  let activeTabName = 'panel';
+  const VALID_TABS = ['panel', 'ficha', 'capsulas', 'pagos'];
+  let isSupportOpen = false;
   let supportPollTimer = null;
 
   function setSupportUnreadBadge(count) {
     const num = Number(count || 0);
-    [supportUnreadDesktop, supportUnreadMobile].forEach((el) => {
-      if (!el) return;
-      el.textContent = String(num);
-      el.hidden = num <= 0;
-    });
+    if (!supportUnreadBadge) return;
+    supportUnreadBadge.textContent = String(num);
+    supportUnreadBadge.hidden = num <= 0;
+  }
+
+  function openSupportWidget() {
+    if (!supportWidget) return;
+    isSupportOpen = true;
+    supportWidget.hidden = false;
+    void loadSupportMessages();
+    if (supportPollTimer) window.clearInterval(supportPollTimer);
+    supportPollTimer = window.setInterval(() => {
+      if (isSupportOpen) void loadSupportMessages();
+    }, 12000);
+    setTimeout(() => supportMessageInput?.focus(), 100);
+  }
+
+  function closeSupportWidget() {
+    if (!supportWidget) return;
+    isSupportOpen = false;
+    supportWidget.hidden = true;
+    if (supportPollTimer) {
+      window.clearInterval(supportPollTimer);
+      supportPollTimer = null;
+    }
   }
 
   function formatDateTimeShort(iso) {
@@ -65,7 +87,7 @@
 
       if (!Array.isArray(messages) || messages.length === 0) {
         supportMessagesBox.innerHTML =
-          '<div style="color:var(--muted); font-size:0.88rem; text-align:center; padding:24px 8px">Aún no has enviado consultas de soporte. Escribe tu mensaje abajo y nuestro equipo te responderá pronto.</div>';
+          '<div style="color:var(--muted); font-size:0.84rem; text-align:center; padding:24px 10px">¡Hola! Escribe tu consulta sobre tu cuenta, pagos o Plan Familiar y te responderemos aquí mismo.</div>';
         return;
       }
 
@@ -90,7 +112,6 @@
 
   function switchTab(tabName) {
     const target = VALID_TABS.includes(tabName) ? tabName : 'panel';
-    activeTabName = target;
 
     for (const id of VALID_TABS) {
       const section = document.getElementById(`section-${id}`);
@@ -106,17 +127,6 @@
       history.replaceState(null, '', `#${target}`);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-
-    if (supportPollTimer) {
-      window.clearInterval(supportPollTimer);
-      supportPollTimer = null;
-    }
-    if (target === 'soporte') {
-      void loadSupportMessages();
-      supportPollTimer = window.setInterval(() => {
-        if (activeTabName === 'soporte') void loadSupportMessages();
-      }, 15000);
-    }
   }
 
   function resolveInitialTab() {
@@ -415,9 +425,14 @@
 
     renderPortalPricing(data.pricing);
     renderFamilySection(data.family);
+    if (supportFabWrap) supportFabWrap.hidden = false;
     setSupportUnreadBadge(data.supportUnreadCount || 0);
 
+    const openHashSupport = window.location.hash.replace(/^#/, '').toLowerCase() === 'soporte';
     switchTab(resolveInitialTab());
+    if (openHashSupport) {
+      openSupportWidget();
+    }
   }
 
   function renderPortalPricing(pricing) {
@@ -651,7 +666,11 @@
     }
   });
 
-  refreshSupportBtn?.addEventListener('click', () => void loadSupportMessages());
+  supportFabBtn?.addEventListener('click', () => {
+    if (isSupportOpen) closeSupportWidget();
+    else openSupportWidget();
+  });
+  supportWidgetClose?.addEventListener('click', closeSupportWidget);
 
   supportChatForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -775,6 +794,8 @@
       loginView.hidden = false;
       dashboardView.hidden = true;
       mobileBottomNav.hidden = true;
+      if (supportFabWrap) supportFabWrap.hidden = true;
+      closeSupportWidget();
       logoutBtn.hidden = true;
     }
   }

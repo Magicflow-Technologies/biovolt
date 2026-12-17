@@ -293,7 +293,7 @@
         }
         .mobile-bottom-nav {
           display: grid;
-          grid-template-columns: repeat(5, 1fr);
+          grid-template-columns: repeat(4, 1fr);
           position: fixed;
           left: 0;
           right: 0;
@@ -334,60 +334,217 @@
           background: var(--pastel-cyan);
         }
       }
+      /* BURBUJA FLOTANTE DE SOPORTE ESTILO WHATSAPP */
+      .support-fab-wrap {
+        position: fixed;
+        right: 22px;
+        bottom: 24px;
+        z-index: 80;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 12px;
+      }
+      .support-fab-wrap[hidden] {
+        display: none;
+      }
+      .support-fab-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 54px;
+        padding: 0 18px;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(135deg, #16a36b 0%, #0f8fa8 100%);
+        color: #fff;
+        font-family: inherit;
+        font-size: 0.92rem;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 12px 28px rgba(15, 143, 168, 0.36);
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+      }
+      .support-fab-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 16px 32px rgba(15, 143, 168, 0.44);
+      }
+      .support-fab-btn .unread-dot {
+        position: absolute;
+        top: -5px;
+        right: -4px;
+        margin: 0;
+        border: 2px solid #fff;
+      }
+      .support-widget {
+        width: 360px;
+        max-width: calc(100vw - 24px);
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 20px;
+        box-shadow: 0 22px 48px rgba(11, 24, 41, 0.22);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        animation: supportPop 0.2s ease;
+      }
+      .support-widget[hidden] {
+        display: none;
+      }
+      @keyframes supportPop {
+        from {
+          opacity: 0;
+          transform: translateY(12px) scale(0.97);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+      .support-widget-header {
+        background: linear-gradient(135deg, #0b1829 0%, #10324a 100%);
+        color: #fff;
+        padding: 13px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .support-widget-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .support-widget-title img {
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        object-fit: cover;
+        border: 1.5px solid rgba(255, 255, 255, 0.35);
+      }
+      .support-widget-title strong {
+        display: block;
+        font-size: 0.92rem;
+        line-height: 1.15;
+      }
+      .support-widget-title span {
+        display: block;
+        font-size: 0.74rem;
+        color: #9be7d8;
+      }
+      .support-widget-close {
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        border: none;
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+        font-size: 1rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .support-widget-close:hover {
+        background: rgba(255, 255, 255, 0.25);
+      }
       .support-chat-box {
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        min-height: 260px;
-        max-height: 430px;
+        gap: 9px;
+        height: 310px;
+        max-height: 52vh;
         overflow-y: auto;
-        padding: 14px;
-        border-radius: 16px;
-        background: var(--surface-alt);
-        border: 1.5px solid var(--border);
-        margin-bottom: 14px;
+        padding: 12px;
+        background: #eef6f7;
       }
       .support-msg {
-        max-width: 82%;
-        padding: 10px 13px;
+        max-width: 84%;
+        padding: 9px 12px;
         border-radius: 14px;
-        font-size: 0.9rem;
-        line-height: 1.45;
+        font-size: 0.87rem;
+        line-height: 1.42;
         white-space: pre-wrap;
         word-break: break-word;
       }
       .support-msg-user {
         align-self: flex-end;
-        background: linear-gradient(135deg, var(--pastel-cyan), var(--pastel-mint));
-        color: var(--navy);
-        border: 1px solid #bceaf0;
+        background: #d9fdd3;
+        color: #112217;
+        border: 1px solid #bce8b4;
         border-bottom-right-radius: 4px;
       }
       .support-msg-admin {
         align-self: flex-start;
-        background: var(--surface);
+        background: #fff;
         color: var(--ink);
-        border: 1.5px solid var(--border);
+        border: 1px solid var(--border);
         border-bottom-left-radius: 4px;
       }
       .support-msg-meta {
-        font-size: 0.72rem;
+        font-size: 0.69rem;
         color: var(--muted);
-        margin-top: 4px;
+        margin-top: 3px;
+      }
+      .support-widget-form {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px;
+        background: #fff;
+        border-top: 1px solid var(--border);
+      }
+      .support-widget-form input {
+        flex: 1;
+        padding: 9px 12px;
+        border-radius: 999px;
+        border: 1.5px solid var(--border);
+        font-family: inherit;
+        font-size: 0.88rem;
+        background: #f8fcfc;
+      }
+      .support-widget-send {
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(135deg, #16a36b 0%, #0f8fa8 100%);
+        color: #fff;
+        font-size: 1rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .support-widget-send:disabled {
+        opacity: 0.6;
+        cursor: wait;
       }
       .unread-dot {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-width: 18px;
-        height: 18px;
+        min-width: 20px;
+        height: 20px;
         padding: 0 5px;
         border-radius: 999px;
         background: #d63636;
         color: #fff;
-        font-size: 0.7rem;
+        font-size: 0.72rem;
         font-weight: 700;
-        margin-left: 4px;
+      }
+      @media (max-width: 768px) {
+        .support-fab-wrap {
+          right: 12px;
+          bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+        }
+        .support-fab-btn {
+          height: 50px;
+          padding: 0 15px;
+          font-size: 0.86rem;
+        }
       }
     </style>
   </head>
@@ -513,9 +670,6 @@
             <button type="button" class="tab-btn" data-tab="ficha">🧬 Mi Ficha</button>
             <button type="button" class="tab-btn" data-tab="capsulas">💡 Cápsulas</button>
             <button type="button" class="tab-btn" data-tab="pagos">💳 Pagos</button>
-            <button type="button" class="tab-btn" data-tab="soporte">
-              🛟 Soporte <span id="supportUnreadDesktop" class="unread-dot" hidden>0</span>
-            </button>
           </nav>
 
           <!-- SECCIÓN 1: PANEL -->
@@ -738,48 +892,6 @@
               <div id="paymentHistoryList" class="payment-history-list"></div>
             </article>
           </div>
-
-          <!-- SECCIÓN 5: CHAT DE SOPORTE CON EL EQUIPO BIOVOLT -->
-          <div id="section-soporte" class="tab-section" hidden>
-            <article class="panel-card">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px">
-                <div>
-                  <span class="eyebrow" style="margin-bottom:4px">Atención directa al cliente</span>
-                  <h3 style="margin:0">Chat de Soporte BioVolt</h3>
-                  <p style="margin:4px 0 0; font-size:0.86rem; color:var(--muted)">
-                    Déjanos aquí cualquier consulta sobre tu cuenta, pagos, Plan Familiar o soporte técnico. Te responderemos directamente en este chat.
-                  </p>
-                </div>
-                <button type="button" id="refreshSupportBtn" class="btn btn-ghost btn-sm">
-                  ↻ Actualizar
-                </button>
-              </div>
-
-              <div id="supportMessagesBox" class="support-chat-box">
-                <div style="color:var(--muted); font-size:0.88rem; text-align:center; padding:24px 8px">
-                  Aún no has enviado consultas de soporte. Escribe tu mensaje abajo y nuestro equipo te responderá pronto.
-                </div>
-              </div>
-
-              <div id="supportFeedback" class="alert alert-error" hidden></div>
-
-              <form id="supportChatForm" style="display:grid; gap:10px">
-                <textarea
-                  id="supportMessageInput"
-                  rows="3"
-                  maxlength="1200"
-                  required
-                  placeholder="Escribe aquí tu consulta para el equipo de soporte…"
-                  style="width:100%; padding:12px; border-radius:12px; border:1.5px solid var(--border); font-family:inherit; font-size:0.94rem; background:#fbfefd; resize:vertical"
-                ></textarea>
-                <div style="display:flex; justify-content:flex-end">
-                  <button id="supportSendBtn" type="submit" class="btn btn-primary btn-sm">
-                    Enviar consulta →
-                  </button>
-                </div>
-              </form>
-            </article>
-          </div>
         </section>
       </div>
     </main>
@@ -802,11 +914,53 @@
         <span class="mnav-ico">💳</span>
         <span>Pagos</span>
       </button>
-      <button type="button" class="mnav-btn" data-tab="soporte">
-        <span class="mnav-ico">🛟</span>
-        <span>Soporte <span id="supportUnreadMobile" class="unread-dot" hidden>0</span></span>
-      </button>
     </nav>
+
+    <!-- BURBUJA FLOTANTE DE CHAT DE SOPORTE (ESTILO WHATSAPP) -->
+    <div id="supportFabWrap" class="support-fab-wrap" hidden>
+      <div id="supportWidget" class="support-widget" hidden role="dialog" aria-label="Chat de Soporte BioVolt">
+        <div class="support-widget-header">
+          <div class="support-widget-title">
+            <img src="/assets/logo-biovolt.jpg" alt="Soporte BioVolt" />
+            <div>
+              <strong>Soporte BioVolt</strong>
+              <span>Déjanos tu consulta · Te respondemos aquí</span>
+            </div>
+          </div>
+          <button type="button" id="supportWidgetClose" class="support-widget-close" aria-label="Cerrar chat">
+            ✕
+          </button>
+        </div>
+
+        <div id="supportMessagesBox" class="support-chat-box">
+          <div style="color:var(--muted); font-size:0.84rem; text-align:center; padding:24px 10px">
+            ¡Hola! Escribe tu consulta sobre tu cuenta, pagos o Plan Familiar y te responderemos aquí mismo.
+          </div>
+        </div>
+
+        <div id="supportFeedback" class="alert alert-error" style="margin: 6px 10px; padding: 8px 10px; font-size: 0.8rem" hidden></div>
+
+        <form id="supportChatForm" class="support-widget-form">
+          <input
+            id="supportMessageInput"
+            type="text"
+            maxlength="1200"
+            required
+            placeholder="Escribe tu mensaje…"
+            autocomplete="off"
+          />
+          <button id="supportSendBtn" type="submit" class="support-widget-send" aria-label="Enviar mensaje">
+            ➤
+          </button>
+        </form>
+      </div>
+
+      <button type="button" id="supportFabBtn" class="support-fab-btn" aria-label="Abrir chat de soporte">
+        <span style="font-size: 1.2rem; line-height: 1">💬</span>
+        <span>Soporte</span>
+        <span id="supportUnreadBadge" class="unread-dot" hidden>0</span>
+      </button>
+    </div>
 
     <footer class="footer">
       <div class="container footer-inner">
