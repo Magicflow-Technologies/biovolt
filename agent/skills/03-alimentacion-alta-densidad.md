@@ -22,7 +22,9 @@
   - **Insumos base del método:** **manteca natural de cerdo** (1.ª opción por defecto para cocinar y freír), **sal rosada** (o natural sin refinar), **limón fresco** y **palta/aguacate**.
   - **Grasas alternativas para cocinar (SOLO si el cliente marcó esa preferencia en su ficha web o indica que no consigue manteca de cerdo):** **aceite de coco virgen**, **aceite de oliva extra virgen** o **mantequilla real de vaca** (nunca margarina).
   - **Proteínas animales reales y densas:** huevos enteros con yema, pollo con piel natural, carne de res, cerdo limpio, pescados azules/blancos, caldo de huesos, vísceras limpias *(moderar en ácido úrico alto)* + sazonadores naturales (ajo, orégano, culantro, perejil, kion/jengibre, cúrcuma, comino suave).
-- **Qué SALE al 100 % en Fase 1:**
+- **Qué SALE al 100 % en Fase 1 (NO NEGOCIABLE desde el Día 1):**
+  - ❌ **CERO CENA SÓLIDA:** en Fase 1 solo se hace **Desayuno fuerte + Almuerzo denso**. En la tarde-noche **no se cena comida**: como máximo solo **caldo de huesos** o **caldo limpio de sopita de pollo (solo el líquido, sin fideos ni papa)** **antes de las 7:00 p.m.** + suero/infusión sin azúcar.
+    - *Único rescate si falló la carga del día:* **SOLO** si el cliente te dice que en el desayuno/almuerzo no comió suficientes grasas reales y siente hambre real, recién ahí recomiendas caldito + suero o un rescate limpio (**pollo a la parrilla o huevo frito en manteca de cerdo con ½ palta**) **siempre antes de las 7:00 p.m.** De lo contrario, se mantiene firme sin cenar para lograr los resultados. *(Excepciones médicas: embarazo/lactancia, diabetes medicada/insulina, ROJO o IMC < 18.5).*
   - ❌ Harinas, pan, galletas, fideos, arroz, papa, avena y todo tipo de **cereales**.
   - ❌ Azúcar, miel, jugos de fruta, gaseosas, refrescos dulces.
   - ❌ **Lácteos y yogurt** (leche, yogurt comercial o natural, quesos procesados).
@@ -69,6 +71,7 @@ Cuando el usuario arranca Fase 1 o debe resolver un almuerzo ligero (como doble 
 >
 > *🍳 **Tu Desayuno de mañana (bien servido para blindarte hasta la tarde):** 3 huevos fritos o revueltos en 1 cdta de **manteca natural de cerdo** (base #1; si no consigues, usa aceite de coco, oliva o mantequilla real) con **sal rosada** + ½ **palta** en láminas.*
 > *🍲 **Tu Almuerzo en la calle:** Pide pescado o pollo a la plancha con ½ palta (cero arroz, cero papa, cero refresco dulce). Si mañana solo hay platos con crema/harinas (como ají de gallina), **no lo comas**: pide **doble caldo o sopa limpia** (sin fideos ni papa) o resuelve con 3 huevos duros + ½ palta.*
+> *🌙 **Tu Cena (NO negociable desde el Día 1):** **No cenas comida sólida.** Si quieres algo tibio en la tarde, solo **caldo de huesos o caldo limpio de pollo (solo el líquido) antes de las 7:00 p.m.** y luego solo suero o infusión sin azúcar para que tu hígado queme grasa toda la noche.*
 >
 > *🚫 **Regla firme de Fase 1:** Cero harinas, pan, azúcar, lácteos/yogurt, cereales, frutas, verduras ni aceites vegetales refinados.*
 > *💧 **Falsa hambre y suero:** Estos primeros días sentirás hambre intensa: resiste, es **falsa hambre** de tu cerebro pidiendo carbohidratos. Toma tu **suero casero** (1 L agua + ½ cdta **sal rosada** + **limón**, sin azúcar) para calmarla rápido. Tranquilo: sentir hambre **no te dará gastritis**.*
