@@ -288,6 +288,38 @@
     form?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
+  function parseHeightToCm(raw) {
+    const clean = String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/m(etros?)?/g, '')
+      .replace(/cm/g, '')
+      .replace(',', '.')
+      .trim();
+    const num = Number(clean);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    // Si escribió en metros (ej. 1.6, 1.65, 1.72) -> convertir a cm
+    if (num >= 1.0 && num <= 2.4) {
+      return Math.round(num * 100);
+    }
+    // Si escribió en cm por costumbre (ej. 165) -> aceptar también sin fricción
+    if (num >= 100 && num <= 240) {
+      return Math.round(num);
+    }
+    return null;
+  }
+
+  function collectPrimaryGoals() {
+    const checked = Array.from(form.querySelectorAll('input[name="goals"]:checked')).map((el) =>
+      el.value.trim()
+    );
+    const otherGoal = (document.getElementById('otherGoalText')?.value || '').trim();
+    if (otherGoal) {
+      checked.push(otherGoal);
+    }
+    return checked.join(' · ').slice(0, 310);
+  }
+
   function validateStep1() {
     const fullName = document.getElementById('fullName').value.trim();
     const phoneNumber = document.getElementById('phoneNumber').value.trim();
@@ -298,9 +330,9 @@
     const sex = document.getElementById('sex').value;
     const country = document.getElementById('country').value;
     const regionPeru = document.getElementById('regionPeru').value;
-    const heightCm = Number(document.getElementById('heightCm').value);
+    const heightCm = parseHeightToCm(document.getElementById('heightMeters')?.value);
     const weightKg = Number(document.getElementById('weightKg').value);
-    const primaryGoal = document.getElementById('primaryGoal').value;
+    const primaryGoal = collectPrimaryGoals();
 
     if (fullName.length < 2) return 'Por favor ingresa tu nombre completo.';
     if (!phoneNumber) return 'Por favor ingresa tu número de WhatsApp.';
@@ -310,9 +342,9 @@
     if (!birthDate) return 'Por favor ingresa tu fecha de nacimiento.';
     if (!sex || !country) return 'Completa tu sexo y país.';
     if (country === 'Perú' && !regionPeru) return 'Selecciona tu región del Perú (Costa, Sierra o Selva).';
-    if (!heightCm || heightCm < 100 || heightCm > 230) return 'Ingresa una talla válida en centímetros (ej. 165).';
+    if (!heightCm) return 'Ingresa tu estatura en metros (ej. 1.60 o 1.65).';
     if (!weightKg || weightKg < 25 || weightKg > 280) return 'Ingresa tu peso aproximado en kilos (ej. 78).';
-    if (!primaryGoal) return 'Selecciona tu objetivo principal.';
+    if (!primaryGoal) return 'Marca al menos un objetivo o escribe el tuyo en "Otro objetivo".';
     return null;
   }
 
@@ -391,9 +423,9 @@
     const country = document.getElementById('country').value;
     const regionPeru = document.getElementById('regionPeru').value;
     const isPeru = country === 'Perú';
-    const heightCm = Number(document.getElementById('heightCm').value);
+    const heightCm = parseHeightToCm(document.getElementById('heightMeters')?.value);
     const weightKg = Number(document.getElementById('weightKg').value);
-    const primaryGoal = document.getElementById('primaryGoal').value;
+    const primaryGoal = collectPrimaryGoals();
 
     const workRoutine = document.getElementById('workRoutine').value;
     const availableCookingTime = document.getElementById('availableCookingTime').value;

@@ -112,7 +112,7 @@ export const webRegistrationSchema = z
       .nullable()
       .optional(),
     baseStaplesStatus: z.enum(['DISPONIBLE', 'POR_CONSEGUIR']).nullable().optional(),
-    primaryGoal: z.string().trim().min(3).max(160),
+    primaryGoal: z.string().trim().min(3).max(320),
     conditions: z.array(z.enum(ALLOWED_WEB_CONDITIONS)).default([]),
     otherConditionsText: z.string().trim().max(240).nullable().optional(),
     medications: z.array(z.string().trim().min(1).max(80)).max(20).default([]),

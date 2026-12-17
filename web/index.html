@@ -648,16 +648,16 @@
 
                   <div class="form-grid-2">
                     <div class="field">
-                      <label for="heightCm">Talla / Estatura (cm) *</label>
+                      <label for="heightMeters">Estatura (en metros) *</label>
                       <input
-                        id="heightCm"
-                        name="heightCm"
-                        type="number"
+                        id="heightMeters"
+                        name="heightMeters"
+                        type="text"
+                        inputmode="decimal"
                         required
-                        min="100"
-                        max="230"
-                        placeholder="Ej. 165"
+                        placeholder="Ej. 1.65"
                       />
+                      <small class="hint">Escribe en metros: ej. 1.60, 1.65 o 1.72</small>
                     </div>
 
                     <div class="field">
@@ -676,34 +676,52 @@
                   </div>
 
                   <div class="field">
-                    <label for="primaryGoal">¿Cuál es tu objetivo principal hoy? *</label>
-                    <select id="primaryGoal" name="primaryGoal" required>
-                      <option value="">Elige tu prioridad principal…</option>
-                      <option value="Bajar de peso y reducir barriga para el verano">
-                        Bajar de peso y reducir barriga para el verano
-                      </option>
-                      <option value="Bajar de peso por recomendación del trabajo / examen médico ocupacional">
-                        Bajar de peso por el trabajo / examen médico ocupacional
-                      </option>
-                      <option value="Desinflamar y bajar grasa abdominal sin efecto rebote">
-                        Desinflamar y bajar grasa abdominal sin efecto rebote
-                      </option>
-                      <option value="Bajar triglicéridos, hígado graso o mejorar exámenes">
-                        Bajar triglicéridos, hígado graso o mejorar exámenes
-                      </option>
-                      <option value="Recuperar energía estable, ansiedad o celulitis">
-                        Recuperar energía estable, ansiedad o celulitis
-                      </option>
-                      <option value="Dormir profundo sin despertarme de madrugada">
-                        Dormir profundo sin despertarme de madrugada
-                      </option>
-                      <option value="Ordenar mi digestión, acidez o pesadez">
-                        Ordenar mi digestión, acidez o pesadez
-                      </option>
-                      <option value="Ganar fuerza, masa muscular y mantenimiento">
-                        Ganar fuerza, masa muscular y mantenimiento
-                      </option>
-                    </select>
+                    <label>¿Cuáles son tus objetivos principales hoy? * <small style="font-weight:400; color:var(--muted)">(marca uno o más)</small></label>
+                    <div class="checks-grid">
+                      <label class="check-item">
+                        <input type="checkbox" name="goals" value="Bajar de peso y reducir barriga" />
+                        <span>Bajar de peso y reducir barriga</span>
+                      </label>
+                      <label class="check-item">
+                        <input type="checkbox" name="goals" value="Bajar de peso por trabajo / examen médico" />
+                        <span>Bajar de peso por trabajo / examen médico</span>
+                      </label>
+                      <label class="check-item">
+                        <input type="checkbox" name="goals" value="Desinflamar sin efecto rebote" />
+                        <span>Desinflamar sin efecto rebote</span>
+                      </label>
+                      <label class="check-item">
+                        <input type="checkbox" name="goals" value="Bajar triglicéridos o hígado graso" />
+                        <span>Bajar triglicéridos o hígado graso</span>
+                      </label>
+                      <label class="check-item">
+                        <input type="checkbox" name="goals" value="Más energía y menos ansiedad" />
+                        <span>Más energía y menos ansiedad</span>
+                      </label>
+                      <label class="check-item">
+                        <input type="checkbox" name="goals" value="Dormir profundo sin despertar de madrugada" />
+                        <span>Dormir profundo (sin despertar 3 a.m.)</span>
+                      </label>
+                      <label class="check-item">
+                        <input type="checkbox" name="goals" value="Mejorar digestión, acidez o celulitis" />
+                        <span>Mejorar digestión, acidez o celulitis</span>
+                      </label>
+                      <label class="check-item">
+                        <input type="checkbox" name="goals" value="Ganar fuerza y masa muscular" />
+                        <span>Ganar fuerza y masa muscular</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="otherGoalText">Otro objetivo que no esté en la lista (opcional)</label>
+                    <input
+                      id="otherGoalText"
+                      name="otherGoalText"
+                      type="text"
+                      maxlength="140"
+                      placeholder="Ej. Dejar la adicción al dulce, llegar ligero a un viaje…"
+                    />
                   </div>
 
                   <div class="wizard-nav">
