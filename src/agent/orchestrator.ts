@@ -469,6 +469,12 @@ export class AgentOrchestrator {
       guardrails.forcedStatus !== 'BLOQUEADO_ROJO'
     ) {
       user = await this.deps.userRepo.completeOnboarding(user.id);
+      if (profile.prior_diet_experience === 'MAS_DE_1_MES_FASE_2') {
+        user = await this.deps.userRepo.updateTrafficLightAndStatus(user.id, {
+          traffic_light: user.traffic_light,
+          status: 'ACTIVO_FASE_2',
+        });
+      }
     }
 
     // 10. Post-validación de candados clínicos + 100 % Marca Blanca

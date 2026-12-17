@@ -505,255 +505,451 @@
 
             <div class="register-card">
               <form id="registerForm" novalidate>
-                <div class="form-section-title">1. Tus datos y WhatsApp</div>
+                <!-- BARRA DE PROGRESO DEL WIZARD (3 PASOS) -->
+                <div class="wizard-stepper" aria-label="Progreso del registro">
+                  <div class="wizard-step is-active" data-step-indicator="1">
+                    <span class="wizard-num">1</span>
+                    <span>Tus datos</span>
+                  </div>
+                  <div class="wizard-step" data-step-indicator="2">
+                    <span class="wizard-num">2</span>
+                    <span>Tu rutina</span>
+                  </div>
+                  <div class="wizard-step" data-step-indicator="3">
+                    <span class="wizard-num">3</span>
+                    <span>Salud</span>
+                  </div>
+                </div>
 
-                <div class="form-grid-2">
+                <!-- PASO 1: DATOS, CUERPO Y OBJETIVO -->
+                <div class="wizard-pane" data-step="1">
+                  <div class="form-section-title">Paso 1 de 3 · Tus datos y medidas</div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="fullName">Nombre completo *</label>
+                      <input
+                        id="fullName"
+                        name="fullName"
+                        type="text"
+                        required
+                        minlength="2"
+                        maxlength="80"
+                        placeholder="Ej. Carlos Mendoza"
+                        autocomplete="name"
+                      />
+                    </div>
+
+                    <div class="field">
+                      <label for="phoneNumber">Número de WhatsApp (con código de país) *</label>
+                      <input
+                        id="phoneNumber"
+                        name="phoneNumber"
+                        type="tel"
+                        required
+                        placeholder="Ej. +51 900 123 456"
+                        autocomplete="tel"
+                      />
+                      <small class="hint">
+                        Usa el mismo número desde el que escribirás al chat.
+                      </small>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-3">
+                    <div class="field">
+                      <label for="email">Correo electrónico *</label>
+                      <input
+                        id="email"
+                        name="email"
+                        type="email"
+                        required
+                        maxlength="120"
+                        placeholder="tu@correo.com"
+                        autocomplete="email"
+                      />
+                    </div>
+
+                    <div class="field">
+                      <label for="password">Contraseña *</label>
+                      <input
+                        id="password"
+                        name="password"
+                        type="password"
+                        required
+                        minlength="6"
+                        maxlength="72"
+                        placeholder="Mínimo 6 caracteres"
+                        autocomplete="new-password"
+                      />
+                    </div>
+
+                    <div class="field">
+                      <label for="passwordConfirm">Confirmar contraseña *</label>
+                      <input
+                        id="passwordConfirm"
+                        name="passwordConfirm"
+                        type="password"
+                        required
+                        minlength="6"
+                        maxlength="72"
+                        placeholder="Repite tu contraseña"
+                        autocomplete="new-password"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="form-grid-3">
+                    <div class="field">
+                      <label for="birthDate">Fecha de nacimiento *</label>
+                      <input id="birthDate" name="birthDate" type="date" required />
+                    </div>
+
+                    <div class="field">
+                      <label for="sex">Sexo *</label>
+                      <select id="sex" name="sex" required>
+                        <option value="">Selecciona…</option>
+                        <option value="F">Femenino</option>
+                        <option value="M">Masculino</option>
+                        <option value="OTRO">Otro / Prefiero no decir</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="country">País *</label>
+                      <select id="country" name="country" required>
+                        <option value="">Selecciona tu país…</option>
+                        <option value="Perú">Perú</option>
+                        <option value="Colombia">Colombia</option>
+                        <option value="México">México</option>
+                        <option value="Chile">Chile</option>
+                        <option value="Ecuador">Ecuador</option>
+                        <option value="Argentina">Argentina</option>
+                        <option value="Bolivia">Bolivia</option>
+                        <option value="Uruguay">Uruguay</option>
+                        <option value="Paraguay">Paraguay</option>
+                        <option value="España">España</option>
+                        <option value="Estados Unidos">Estados Unidos</option>
+                        <option value="Canadá">Canadá</option>
+                        <option value="Otro país">Otro país</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div id="regionPeruGroup" class="field" hidden>
+                    <label for="regionPeru">Región del Perú *</label>
+                    <select id="regionPeru" name="regionPeru">
+                      <option value="">Selecciona tu región…</option>
+                      <option value="Costa">Costa</option>
+                      <option value="Sierra">Sierra</option>
+                      <option value="Selva">Selva</option>
+                    </select>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="heightCm">Talla / Estatura (cm) *</label>
+                      <input
+                        id="heightCm"
+                        name="heightCm"
+                        type="number"
+                        required
+                        min="100"
+                        max="230"
+                        placeholder="Ej. 165"
+                      />
+                    </div>
+
+                    <div class="field">
+                      <label for="weightKg">Peso aproximado actual (kg) *</label>
+                      <input
+                        id="weightKg"
+                        name="weightKg"
+                        type="number"
+                        step="0.1"
+                        required
+                        min="25"
+                        max="280"
+                        placeholder="Ej. 78"
+                      />
+                    </div>
+                  </div>
+
                   <div class="field">
-                    <label for="fullName">Nombre completo *</label>
+                    <label for="primaryGoal">¿Cuál es tu objetivo principal hoy? *</label>
+                    <select id="primaryGoal" name="primaryGoal" required>
+                      <option value="">Elige tu prioridad principal…</option>
+                      <option value="Bajar de peso y reducir barriga para el verano">
+                        Bajar de peso y reducir barriga para el verano
+                      </option>
+                      <option value="Bajar de peso por recomendación del trabajo / examen médico ocupacional">
+                        Bajar de peso por el trabajo / examen médico ocupacional
+                      </option>
+                      <option value="Desinflamar y bajar grasa abdominal sin efecto rebote">
+                        Desinflamar y bajar grasa abdominal sin efecto rebote
+                      </option>
+                      <option value="Bajar triglicéridos, hígado graso o mejorar exámenes">
+                        Bajar triglicéridos, hígado graso o mejorar exámenes
+                      </option>
+                      <option value="Recuperar energía estable, ansiedad o celulitis">
+                        Recuperar energía estable, ansiedad o celulitis
+                      </option>
+                      <option value="Dormir profundo sin despertarme de madrugada">
+                        Dormir profundo sin despertarme de madrugada
+                      </option>
+                      <option value="Ordenar mi digestión, acidez o pesadez">
+                        Ordenar mi digestión, acidez o pesadez
+                      </option>
+                      <option value="Ganar fuerza, masa muscular y mantenimiento">
+                        Ganar fuerza, masa muscular y mantenimiento
+                      </option>
+                    </select>
+                  </div>
+
+                  <div class="wizard-nav">
+                    <span></span>
+                    <button type="button" class="btn btn-primary" data-wizard-next="2">
+                      Siguiente: Tu rutina →
+                    </button>
+                  </div>
+                </div>
+
+                <!-- PASO 2: RUTINA, COMIDAS, HORARIOS Y EXPERIENCIA -->
+                <div class="wizard-pane" data-step="2" hidden>
+                  <div class="form-section-title">Paso 2 de 3 · Tu rutina diaria real</div>
+                  <p class="form-help">
+                    Así tu acompañante ya sabe desde el Día 1 exactamente qué indicarte sin hacerte
+                    preguntas repetidas en WhatsApp.
+                  </p>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="workRoutine">¿Cómo es tu día laboral? *</label>
+                      <select id="workRoutine" name="workRoutine" required>
+                        <option value="">Selecciona…</option>
+                        <option value="OFICINA">Oficina / trabajo sentado / casa</option>
+                        <option value="CALLE_OBRA">Calle / campo / obra / movimiento</option>
+                        <option value="MIXTO">Mixto (oficina y calle)</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="availableCookingTime">Tiempo disponible para cocinar *</label>
+                      <select id="availableCookingTime" name="availableCookingTime" required>
+                        <option value="">Selecciona…</option>
+                        <option value="MENOS_10_MIN">Muy poco (menos de 10 min)</option>
+                        <option value="15_20_MIN">Moderado (15 a 20 min)</option>
+                        <option value="CON_TIEMPO">Tengo tiempo o alguien cocina en casa</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="breakfastHabit">¿Cómo resuelves tu desayuno normalmente? *</label>
+                      <select id="breakfastHabit" name="breakfastHabit" required>
+                        <option value="">Selecciona…</option>
+                        <option value="EN_CASA">Puedo prepararlo en casa</option>
+                        <option value="EN_CALLE">Siempre compro en la calle / oficina</option>
+                        <option value="NO_DESAYUNA">No suelo desayunar</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="cookingMode">¿Cómo resuelves tu almuerzo? *</label>
+                      <select id="cookingMode" name="cookingMode" required>
+                        <option value="">Selecciona…</option>
+                        <option value="OLLA_FAMILIAR">En casa (misma olla familiar)</option>
+                        <option value="COCINA_SEPARADA">Me cocino aparte / llevo táper de casa</option>
+                        <option value="MENU_CALLE">Solo puedo comer menú en la calle</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="dailyWaterIntake">¿Cuánta agua tomas al día hoy? *</label>
+                      <select id="dailyWaterIntake" name="dailyWaterIntake" required>
+                        <option value="">Selecciona…</option>
+                        <option value="MENOS_3_VASOS">Poca (menos de 3 vasos al día)</option>
+                        <option value="4_A_6_VASOS">Media (4 a 6 vasos al día)</option>
+                        <option value="MAS_DE_2L">Bastante (2 litros o más de agua sola)</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="mealsPerDay">¿Cuántas veces comes al día hoy? *</label>
+                      <select id="mealsPerDay" name="mealsPerDay" required>
+                        <option value="">Selecciona…</option>
+                        <option value="2">2 comidas al día</option>
+                        <option value="3">3 comidas al día</option>
+                        <option value="4">4 comidas (incluye media tarde/noche)</option>
+                        <option value="5">5 o más veces (picoteo frecuente)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="firstMealTime">¿A qué hora sueles hacer tu 1.ª comida? *</label>
+                      <input id="firstMealTime" name="firstMealTime" type="time" value="08:00" required />
+                    </div>
+
+                    <div class="field">
+                      <label for="lastMealTime">¿A qué hora sueles cenar / última comida? *</label>
+                      <input id="lastMealTime" name="lastMealTime" type="time" value="20:30" required />
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="priorDietExperience">
+                      ¿Ya vienes haciendo una alimentación baja en harinas y azúcar? *
+                    </label>
+                    <select id="priorDietExperience" name="priorDietExperience" required>
+                      <option value="NUEVO_FASE_1">No, recién empiezo desde cero (Fase 1)</option>
+                      <option value="2_A_4_SEMANAS">Sí, llevo entre 2 y 4 semanas intentándolo</option>
+                      <option value="MAS_DE_1_MES_FASE_2">
+                        Sí, ya llevo más de 1 mes cumpliendo bien y busco orientación personalizada (Fase 2)
+                      </option>
+                    </select>
+                  </div>
+
+                  <div class="wizard-nav">
+                    <button type="button" class="btn btn-ghost" data-wizard-prev="1">
+                      ← Atrás
+                    </button>
+                    <button type="button" class="btn btn-primary" data-wizard-next="3">
+                      Siguiente: Salud y seguridad →
+                    </button>
+                  </div>
+                </div>
+
+                <!-- PASO 3: SEMÁFORO DE SEGURIDAD Y CONDICIONES -->
+                <div class="wizard-pane" data-step="3" hidden>
+                  <div class="form-section-title">Paso 3 de 3 · Semáforo de Seguridad</div>
+                  <p class="form-help">
+                    Marca solo si tienes diagnóstico o condición actual. Si no tienes ninguna, deja
+                    las casillas en blanco.
+                  </p>
+
+                  <div class="checks-grid">
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="trigliceridos_colesterol_altos" />
+                      <span>Triglicéridos o colesterol altos</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="higado_graso" />
+                      <span>Hígado graso</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="resistencia_insulina" />
+                      <span>Resistencia a la insulina / prediabetes</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="gastritis" />
+                      <span>Gastritis o acidez frecuente</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="reflujo" />
+                      <span>Reflujo gastroesofágico</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="calculos_vesicula" />
+                      <span>Cálculos o barro en la vesícula</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="sin_vesicula" />
+                      <span>Operado de la vesícula (sin vesícula)</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="sin_apendice" />
+                      <span>Operado del apéndice</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="ovario_poliquistico" />
+                      <span>Ovario poliquístico (SOP)</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="menopausia" />
+                      <span>Menopausia / perimenopausia</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="estres_cronico_insomnio" />
+                      <span>Estrés crónico, ansiedad o insomnio</span>
+                    </label>
+                    <label class="check-item">
+                      <input type="checkbox" name="conditions" value="celulitis_retencion" />
+                      <span>Celulitis o retención de líquidos</span>
+                    </label>
+                    <label class="check-item check-caution">
+                      <input type="checkbox" name="conditions" value="hipertension" />
+                      <span>Hipertensión arterial (presión alta)</span>
+                    </label>
+                    <label class="check-item check-caution">
+                      <input type="checkbox" name="conditions" value="diabetes_medicada" />
+                      <span>Diabetes medicada / uso de insulina</span>
+                    </label>
+                    <label class="check-item check-caution">
+                      <input type="checkbox" name="conditions" value="enfermedad_renal" />
+                      <span>Enfermedad renal crónica</span>
+                    </label>
+                    <label class="check-item check-caution">
+                      <input type="checkbox" name="conditions" value="embarazo_lactancia" />
+                      <span>Embarazo o lactancia materna</span>
+                    </label>
+                    <label class="check-item check-caution">
+                      <input type="checkbox" name="conditions" value="trasplante_inmunosupresores" />
+                      <span>Trasplante de órgano / inmunosupresores</span>
+                    </label>
+                  </div>
+
+                  <div class="field">
+                    <label for="otherConditionsText">
+                      Otros diagnósticos, síntomas o resultados recientes (opcional)
+                    </label>
                     <input
-                      id="fullName"
-                      name="fullName"
+                      id="otherConditionsText"
+                      name="otherConditionsText"
                       type="text"
-                      required
-                      minlength="2"
-                      maxlength="80"
-                      placeholder="Ej. Carlos Mendoza"
-                      autocomplete="name"
+                      maxlength="240"
+                      placeholder="Ej. Ácido úrico alto, hipotiroidismo, migrañas, estreñimiento…"
                     />
                   </div>
 
                   <div class="field">
-                    <label for="phoneNumber">Número de WhatsApp (con código de país) *</label>
+                    <label for="medications">¿Tomas algún medicamento diario? (opcional)</label>
                     <input
-                      id="phoneNumber"
-                      name="phoneNumber"
-                      type="tel"
-                      required
-                      placeholder="Ej. +51 900 123 456"
-                      autocomplete="tel"
-                    />
-                    <small class="hint">
-                      Incluye tu código de país (ej. +51, +57, +52, +34) y usa el mismo número desde el que escribirás al chat.
-                    </small>
-                  </div>
-                </div>
-
-                <div class="form-grid-3">
-                  <div class="field">
-                    <label for="email">Correo electrónico *</label>
-                    <input
-                      id="email"
-                      name="email"
-                      type="email"
-                      required
-                      maxlength="120"
-                      placeholder="tu@correo.com"
-                      autocomplete="email"
-                    />
-                    <small class="hint">Para entrar a tu perfil web (/app).</small>
-                  </div>
-
-                  <div class="field">
-                    <label for="password">Contraseña *</label>
-                    <input
-                      id="password"
-                      name="password"
-                      type="password"
-                      required
-                      minlength="6"
-                      maxlength="72"
-                      placeholder="Mínimo 6 caracteres"
-                      autocomplete="new-password"
+                      id="medications"
+                      name="medications"
+                      type="text"
+                      maxlength="200"
+                      placeholder="Ej. Levotiroxina, Losartán, Metformina… (separados por coma)"
                     />
                   </div>
 
-                  <div class="field">
-                    <label for="passwordConfirm">Confirmar contraseña *</label>
-                    <input
-                      id="passwordConfirm"
-                      name="passwordConfirm"
-                      type="password"
-                      required
-                      minlength="6"
-                      maxlength="72"
-                      placeholder="Repite tu contraseña"
-                      autocomplete="new-password"
-                    />
+                  <div class="consent-box">
+                    <label class="consent-label">
+                      <input id="acceptedConsent" name="acceptedConsent" type="checkbox" required />
+                      <span>
+                        Confirmo que estos datos son <strong>míos</strong> (no de un tercero), que
+                        entiendo que BioVolt es un acompañante educativo complementario que no
+                        reemplaza atención médica, y autorizo el uso mínimo de mi ficha conforme a las
+                        normas vigentes de <strong>Protección de Datos Personales</strong>. *
+                      </span>
+                    </label>
+                  </div>
+
+                  <div class="wizard-nav">
+                    <button type="button" class="btn btn-ghost" data-wizard-prev="2">
+                      ← Atrás
+                    </button>
+                    <button id="submitBtn" type="submit" class="btn btn-primary btn-lg">
+                      Evaluar y generar mi Día 1 →
+                    </button>
                   </div>
                 </div>
 
-                <div class="form-grid-3">
-                  <div class="field">
-                    <label for="age">Edad *</label>
-                    <input
-                      id="age"
-                      name="age"
-                      type="number"
-                      required
-                      min="1"
-                      max="110"
-                      placeholder="Ej. 35"
-                    />
-                  </div>
-
-                  <div class="field">
-                    <label for="sex">Sexo *</label>
-                    <select id="sex" name="sex" required>
-                      <option value="">Selecciona…</option>
-                      <option value="F">Femenino</option>
-                      <option value="M">Masculino</option>
-                      <option value="OTRO">Otro / Prefiero no decir</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="country">País *</label>
-                    <select id="country" name="country" required>
-                      <option value="">Selecciona tu país…</option>
-                      <option value="Perú">Perú</option>
-                      <option value="Colombia">Colombia</option>
-                      <option value="México">México</option>
-                      <option value="Chile">Chile</option>
-                      <option value="Ecuador">Ecuador</option>
-                      <option value="Argentina">Argentina</option>
-                      <option value="Bolivia">Bolivia</option>
-                      <option value="Uruguay">Uruguay</option>
-                      <option value="Paraguay">Paraguay</option>
-                      <option value="España">España</option>
-                      <option value="Estados Unidos">Estados Unidos</option>
-                      <option value="Canadá">Canadá</option>
-                      <option value="Otro país">Otro país</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div id="regionPeruGroup" class="field" hidden>
-                  <label for="regionPeru">Región del Perú *</label>
-                  <select id="regionPeru" name="regionPeru">
-                    <option value="">Selecciona tu región…</option>
-                    <option value="Costa">Costa</option>
-                    <option value="Sierra">Sierra</option>
-                    <option value="Selva">Selva</option>
-                  </select>
-                </div>
-
-                <div class="field">
-                  <label for="primaryGoal">¿Cuál es tu objetivo principal hoy? *</label>
-                  <select id="primaryGoal" name="primaryGoal" required>
-                    <option value="">Elige tu prioridad principal…</option>
-                    <option value="Bajar de peso y reducir barriga para el verano">
-                      Bajar de peso y reducir barriga para el verano
-                    </option>
-                    <option value="Bajar de peso por recomendación del trabajo / examen médico ocupacional">
-                      Bajar de peso por el trabajo / examen médico ocupacional
-                    </option>
-                    <option value="Desinflamar y bajar grasa abdominal sin efecto rebote">
-                      Desinflamar y bajar grasa abdominal sin efecto rebote
-                    </option>
-                    <option value="Recuperar energía estable durante el día">
-                      Recuperar energía estable durante el día
-                    </option>
-                    <option value="Dormir profundo sin despertarme de madrugada">
-                      Dormir profundo sin despertarme de madrugada
-                    </option>
-                    <option value="Ordenar mi digestión, acidez o pesadez">
-                      Ordenar mi digestión, acidez o pesadez
-                    </option>
-                    <option value="Ganar fuerza, masa muscular y mantenimiento">
-                      Ganar fuerza, masa muscular y mantenimiento
-                    </option>
-                  </select>
-                </div>
-
-                <div class="form-section-title">2. Semáforo de Seguridad (Condiciones actuales)</div>
-                <p class="form-help">
-                  Marca solo si tienes diagnóstico o condición actual. Si no tienes ninguna, deja
-                  las casillas en blanco.
-                </p>
-
-                <div class="checks-grid">
-                  <label class="check-item">
-                    <input type="checkbox" name="conditions" value="gastritis" />
-                    <span>Gastritis o acidez frecuente</span>
-                  </label>
-                  <label class="check-item">
-                    <input type="checkbox" name="conditions" value="reflujo" />
-                    <span>Reflujo gastroesofágico</span>
-                  </label>
-                  <label class="check-item">
-                    <input type="checkbox" name="conditions" value="higado_graso" />
-                    <span>Hígado graso</span>
-                  </label>
-                  <label class="check-item">
-                    <input type="checkbox" name="conditions" value="calculos_vesicula" />
-                    <span>Cálculos o barro en la vesícula</span>
-                  </label>
-                  <label class="check-item">
-                    <input type="checkbox" name="conditions" value="sin_vesicula" />
-                    <span>Operado de la vesícula (sin vesícula)</span>
-                  </label>
-                  <label class="check-item">
-                    <input type="checkbox" name="conditions" value="sin_apendice" />
-                    <span>Operado del apéndice</span>
-                  </label>
-                  <label class="check-item">
-                    <input type="checkbox" name="conditions" value="menopausia" />
-                    <span>Menopausia / perimenopausia</span>
-                  </label>
-                  <label class="check-item">
-                    <input type="checkbox" name="conditions" value="estres_cronico_insomnio" />
-                    <span>Estrés crónico o insomnio</span>
-                  </label>
-                  <label class="check-item check-caution">
-                    <input type="checkbox" name="conditions" value="hipertension" />
-                    <span>Hipertensión arterial (presión alta)</span>
-                  </label>
-                  <label class="check-item check-caution">
-                    <input type="checkbox" name="conditions" value="diabetes_medicada" />
-                    <span>Diabetes medicada / uso de insulina</span>
-                  </label>
-                  <label class="check-item check-caution">
-                    <input type="checkbox" name="conditions" value="enfermedad_renal" />
-                    <span>Enfermedad renal crónica</span>
-                  </label>
-                  <label class="check-item check-caution">
-                    <input type="checkbox" name="conditions" value="embarazo_lactancia" />
-                    <span>Embarazo o lactancia materna</span>
-                  </label>
-                  <label class="check-item check-caution">
-                    <input type="checkbox" name="conditions" value="trasplante_inmunosupresores" />
-                    <span>Trasplante de órgano / inmunosupresores</span>
-                  </label>
-                </div>
-
-                <div class="field">
-                  <label for="medications">¿Tomas algún medicamento diario? (opcional)</label>
-                  <input
-                    id="medications"
-                    name="medications"
-                    type="text"
-                    maxlength="200"
-                    placeholder="Ej. Levotiroxina, Losartán, Metformina… (separados por coma)"
-                  />
-                </div>
-
-                <div class="consent-box">
-                  <label class="consent-label">
-                    <input id="acceptedConsent" name="acceptedConsent" type="checkbox" required />
-                    <span>
-                      Confirmo que estos datos son <strong>míos</strong> (no de un tercero), que
-                      entiendo que BioVolt es un acompañante educativo complementario que no
-                      reemplaza atención médica, y autorizo el uso mínimo de mi ficha conforme a las
-                      normas vigentes de <strong>Protección de Datos Personales</strong>. *
-                    </span>
-                  </label>
-                </div>
-
-                <div id="formError" class="alert alert-error" hidden role="alert"></div>
-
-                <button id="submitBtn" type="submit" class="btn btn-primary btn-lg btn-block">
-                  Evaluar mi semáforo y activar acceso
-                </button>
+                <div id="formError" class="alert alert-error" hidden role="alert" style="margin-top: 12px"></div>
               </form>
 
               <!-- RESULTADO DEL REGISTRO -->

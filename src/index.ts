@@ -140,6 +140,7 @@ async function bootstrap(): Promise<void> {
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',
     familyService,
+    llmClient: deepseekClient,
   });
 
   registerPortalRoutes(app, {

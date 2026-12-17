@@ -65,23 +65,39 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
     `Plan: ${input.user.plan_type} (suscripción: ${input.user.subscription_status})`,
     '',
     '### FICHA BIOLÓGICA VIVA (DATOS YA CARGADOS DE BD POR TELÉFONO — NO VOLVER A PREGUNTAR LO QUE YA FIGURA COMPLETO)',
-    `- Edad: ${input.profile.age ?? 'No registrada'}`,
+    `- Edad: ${input.profile.age ?? 'No registrada'}${input.profile.birth_date ? ` (Nac.: ${input.profile.birth_date})` : ''}`,
     `- Sexo: ${input.profile.sex ?? 'No registrado'}`,
     `- País: ${effectiveCountry}`,
     ...(isPeru ? [`- Región Perú: ${input.profile.region_peru ?? 'No registrada'}`] : []),
-    `- Peso aproximado: ${input.profile.weight_kg ? `${input.profile.weight_kg} kg` : 'No registrado aún'}`,
+    `- Talla / Peso / IMC: ${
+      input.profile.height_cm ? `${input.profile.height_cm} cm` : 'Talla N/D'
+    } · ${
+      input.profile.weight_kg ? `${input.profile.weight_kg} kg` : 'Peso N/D'
+    }${input.profile.bmi ? ` · IMC ${input.profile.bmi}` : ''}`,
     `- Referencia de cintura: ${input.profile.waist_reference ?? 'No registrada'}`,
-    `- Nivel de alimentación acordado: ${input.profile.diet_intensity ?? 'Pendiente de recomendar/elegir'}`,
-    `- Rutina laboral: ${input.profile.work_routine ?? 'No registrada aún'}`,
-    `- Modo de cocina: ${
-      input.profile.cooking_mode === 'OLLA_FAMILIAR'
-        ? 'OLLA_FAMILIAR (comparte misma olla en casa — aplicar regla "Una sola olla, platos a medida")'
-        : input.profile.cooking_mode === 'COCINA_SEPARADA'
-          ? 'COCINA_SEPARADA (vive solo o cocina aparte)'
-          : input.profile.cooking_mode === 'MENU_CALLE'
-            ? 'MENU_CALLE (almuerza mayormente menú en la calle)'
-            : 'No registrado aún (preguntar en Onboarding si comparte olla familiar, cocina aparte o menú de calle)'
+    `- Nivel de alimentación: ${input.profile.diet_intensity ?? 'ESTRICTO (Fase 1 por defecto salvo candado médico)'}`,
+    `- Experiencia previa con esta alimentación: ${
+      input.profile.prior_diet_experience === 'MAS_DE_1_MES_FASE_2'
+        ? 'YA LLEVA +1 MES CUMPLIENDO -> ARRANCAR EN FASE 2'
+        : input.profile.prior_diet_experience === '2_A_4_SEMANAS'
+          ? 'Lleva 2 a 4 semanas (reforzar Fase 1 o transición cercana a Fase 2)'
+          : 'Recién empieza -> FASE 1 ESTRICTA obligatoria'
     }`,
+    `- Rutina laboral: ${input.profile.work_routine ?? 'No registrada aún'}`,
+    `- Tiempo disponible para cocinar: ${input.profile.available_cooking_time ?? 'No registrado'}`,
+    `- Hábito de desayuno: ${input.profile.breakfast_habit ?? 'No registrado'}`,
+    `- Modo de cocina / almuerzo: ${
+      input.profile.cooking_mode === 'OLLA_FAMILIAR'
+        ? 'OLLA_FAMILIAR (comparte misma olla en casa — regla "Una sola olla, platos a medida")'
+        : input.profile.cooking_mode === 'COCINA_SEPARADA'
+          ? 'COCINA_SEPARADA (cocina aparte o lleva táper propio)'
+          : input.profile.cooking_mode === 'MENU_CALLE'
+            ? 'MENU_CALLE (almuerza menú en calle — ANTICIPAR DESAYUNO FUERTE y estrategia de doble sopa/huevos+palta)'
+            : 'No registrado'
+    }`,
+    `- Agua al día: ${input.profile.daily_water_intake ?? 'No registrado'} · Comidas al día: ${
+      input.profile.meals_per_day ?? '?'
+    } · Horarios habituales: ${input.profile.meal_schedule ?? 'No registrados'}`,
     `- Sueño (1-5) / Despertar 3 a.m. / Energía 4 p.m. (1-5): ${
       input.profile.sleep_quality_score ?? '?'
     } / ${
@@ -96,6 +112,9 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
         ? input.profile.baseline_conditions.join(', ')
         : 'Ninguna registrada'
     }`,
+    ...(input.profile.other_conditions_text
+      ? [`- Otros diagnósticos/notas declarados en web: ${input.profile.other_conditions_text}`]
+      : []),
     `- Medicamentos actuales: ${
       input.profile.medications.length > 0
         ? input.profile.medications.join(', ')
@@ -107,6 +126,14 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
       input.labFlags.length > 0 ? input.labFlags.join(', ') : 'Ninguno'
     }`,
   ];
+
+  if (input.profile.ai_intake_summary) {
+    dynamicLines.push(
+      '',
+      '### RESUMEN ESTRATÉGICO DE INGRESO (GENERADO AL REGISTRARSE — PROHIBIDO REPETIR PREGUNTAS QUE YA ESTÁN AQUÍ)',
+      input.profile.ai_intake_summary
+    );
+  }
 
   if (input.profile.conversation_summary) {
     dynamicLines.push(

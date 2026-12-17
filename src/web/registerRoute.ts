@@ -3,7 +3,25 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
-import type { PeruRegion, TrafficLight, UserStatus } from '../db/types.js';
+import type {
+  AvailableCookingTime,
+  BreakfastHabit,
+  CookingMode,
+  DailyWaterIntake,
+  PeruRegion,
+  PriorDietExperience,
+  TrafficLight,
+  UserStatus,
+  WorkRoutine,
+} from '../db/types.js';
+import {
+  calculateAgeFromBirthDate,
+  calculateBmi,
+  detectRedFlagInFreeText,
+  extractExtraConditionsFromFreeText,
+  generateIntakeSummary,
+} from '../agent/intake/intakeSummaryGenerator.js';
+import type { JsonClassifierClient } from '../agent/router/semanticRouter.js';
 import type { FamilyPlanService } from '../family/familyPlanService.js';
 import type { WhatsAppProvider } from '../whatsapp/types.js';
 import {
@@ -17,6 +35,10 @@ const ALLOWED_WEB_CONDITIONS = [
   'gastritis',
   'reflujo',
   'higado_graso',
+  'trigliceridos_colesterol_altos',
+  'resistencia_insulina',
+  'ovario_poliquistico',
+  'celulitis_retencion',
   'calculos_vesicula',
   'sin_vesicula',
   'sin_apendice',
@@ -41,6 +63,9 @@ const YELLOW_CONDITIONS = new Set<string>([
   'gastritis',
   'reflujo',
   'higado_graso',
+  'trigliceridos_colesterol_altos',
+  'resistencia_insulina',
+  'ovario_poliquistico',
   'calculos_vesicula',
   'sin_vesicula',
   'sin_apendice',
@@ -54,12 +79,35 @@ export const webRegistrationSchema = z
     phoneNumber: z.string().trim().min(7, 'Ingresa un número de WhatsApp válido').max(25),
     email: z.string().trim().email('Ingresa un correo electrónico válido').max(120),
     password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres').max(72),
-    age: z.coerce.number().int().min(1).max(120),
+    birthDate: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha de nacimiento inválida')
+      .nullable()
+      .optional(),
+    age: z.coerce.number().int().min(1).max(120).optional(),
     sex: z.enum(['M', 'F', 'OTRO']),
     country: z.string().trim().min(2, 'Selecciona tu país').max(60).default('Perú'),
     regionPeru: z.enum(['Costa', 'Sierra', 'Selva']).nullable().optional(),
+    weightKg: z.coerce.number().min(20).max(300).nullable().optional(),
+    heightCm: z.coerce.number().int().min(100).max(240).nullable().optional(),
+    workRoutine: z.enum(['OFICINA', 'CALLE_OBRA', 'MIXTO']).nullable().optional(),
+    cookingMode: z.enum(['OLLA_FAMILIAR', 'COCINA_SEPARADA', 'MENU_CALLE']).nullable().optional(),
+    availableCookingTime: z
+      .enum(['MENOS_10_MIN', '15_20_MIN', 'CON_TIEMPO'])
+      .nullable()
+      .optional(),
+    breakfastHabit: z.enum(['EN_CASA', 'EN_CALLE', 'NO_DESAYUNA']).nullable().optional(),
+    dailyWaterIntake: z.enum(['MENOS_3_VASOS', '4_A_6_VASOS', 'MAS_DE_2L']).nullable().optional(),
+    mealsPerDay: z.coerce.number().int().min(1).max(8).nullable().optional(),
+    mealSchedule: z.string().trim().max(120).nullable().optional(),
+    priorDietExperience: z
+      .enum(['NUEVO_FASE_1', '2_A_4_SEMANAS', 'MAS_DE_1_MES_FASE_2'])
+      .nullable()
+      .optional(),
     primaryGoal: z.string().trim().min(3).max(160),
     conditions: z.array(z.enum(ALLOWED_WEB_CONDITIONS)).default([]),
+    otherConditionsText: z.string().trim().max(240).nullable().optional(),
     medications: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
     acceptedConsent: z.literal(true, {
       errorMap: () => ({
@@ -69,12 +117,20 @@ export const webRegistrationSchema = z
     inviteToken: z.string().trim().max(120).optional(),
   })
   .superRefine((val, ctx) => {
-    const isPeru = val.country.trim().toLowerCase() === 'perú' || val.country.trim().toLowerCase() === 'peru';
+    const isPeru =
+      val.country.trim().toLowerCase() === 'perú' || val.country.trim().toLowerCase() === 'peru';
     if (isPeru && !val.regionPeru) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['regionPeru'],
         message: 'Selecciona tu región del Perú (Costa, Sierra o Selva).',
+      });
+    }
+    if (!val.birthDate && (val.age === undefined || val.age === null)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['birthDate'],
+        message: 'Ingresa tu fecha de nacimiento.',
       });
     }
   });
@@ -110,9 +166,12 @@ export function normalizeWhatsAppPhone(rawPhone: string): string | null {
  */
 export function evaluateWebTrafficLight(
   conditions: readonly string[],
-  age: number
+  age: number,
+  otherConditionsText?: string | null
 ): WebTrafficLightResult {
-  const hasRedCondition = conditions.some((c) => RED_CONDITIONS.has(c));
+  const hasRedCondition =
+    conditions.some((c) => RED_CONDITIONS.has(c)) ||
+    detectRedFlagInFreeText(otherConditionsText);
 
   if (hasRedCondition || age < 2) {
     return {
@@ -124,14 +183,16 @@ export function evaluateWebTrafficLight(
     };
   }
 
-  const hasYellowCondition = conditions.some((c) => YELLOW_CONDITIONS.has(c));
+  const extraConditions = extractExtraConditionsFromFreeText(otherConditionsText);
+  const allConditions = [...conditions, ...extraConditions];
+  const hasYellowCondition = allConditions.some((c) => YELLOW_CONDITIONS.has(c));
   if (hasYellowCondition) {
     return {
       trafficLight: 'AMARILLO',
       status: 'LEAD',
       canProceedToWhatsApp: true,
       message:
-        'Tu ficha inicial quedó registrada con candados de adaptación personalizados. Recuerda que nuestro acompañamiento es educativo y complementario a tu control médico. Ya puedes entrar a WhatsApp para tu diagnóstico rápido.',
+        '¡Tu ficha y resumen inicial ya están listos! Activaremos adaptaciones seguras desde el Día 1. Entra a WhatsApp para recibir directamente tu indicación de Desayuno y Almuerzo.',
     };
   }
 
@@ -140,7 +201,7 @@ export function evaluateWebTrafficLight(
     status: 'LEAD',
     canProceedToWhatsApp: true,
     message:
-      'Tu filtro inicial salió en verde y tu perfil ya está activo en nuestro sistema. Abre el chat de WhatsApp para completar tu diagnóstico rápido de 2 minutos.',
+      '¡Tu filtro salió en verde y ya analizamos tu ficha! Abre WhatsApp ahora para recibir directamente tu indicación de Desayuno y Almuerzo del Día 1 sin repetir preguntas.',
   };
 }
 
@@ -151,12 +212,26 @@ export interface WebRegistrationPersistence {
     email: string;
     passwordHash: string;
     age: number;
+    birthDate?: string | null;
     sex: 'M' | 'F' | 'OTRO';
     country: string;
     regionPeru: PeruRegion | null;
+    weightKg?: number | null;
+    heightCm?: number | null;
+    bmi?: number | null;
+    workRoutine?: WorkRoutine | null;
+    cookingMode?: CookingMode | null;
+    availableCookingTime?: AvailableCookingTime | null;
+    breakfastHabit?: BreakfastHabit | null;
+    dailyWaterIntake?: DailyWaterIntake | null;
+    mealsPerDay?: number | null;
+    mealSchedule?: string | null;
+    priorDietExperience?: PriorDietExperience | null;
     primaryGoal: string;
     conditions: string[];
+    otherConditionsText?: string | null;
     medications: string[];
+    aiIntakeSummary?: string | null;
     trafficLight: TrafficLight;
     status: UserStatus;
   }): Promise<{
@@ -177,12 +252,26 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
     email: string;
     passwordHash: string;
     age: number;
+    birthDate?: string | null;
     sex: 'M' | 'F' | 'OTRO';
     country: string;
     regionPeru: PeruRegion | null;
+    weightKg?: number | null;
+    heightCm?: number | null;
+    bmi?: number | null;
+    workRoutine?: WorkRoutine | null;
+    cookingMode?: CookingMode | null;
+    availableCookingTime?: AvailableCookingTime | null;
+    breakfastHabit?: BreakfastHabit | null;
+    dailyWaterIntake?: DailyWaterIntake | null;
+    mealsPerDay?: number | null;
+    mealSchedule?: string | null;
+    priorDietExperience?: PriorDietExperience | null;
     primaryGoal: string;
     conditions: string[];
+    otherConditionsText?: string | null;
     medications: string[];
+    aiIntakeSummary?: string | null;
     trafficLight: TrafficLight;
     status: UserStatus;
   }): Promise<{
@@ -281,12 +370,27 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
         {
           user_id: userId,
           age: input.age,
+          birth_date: input.birthDate ?? null,
           sex: input.sex,
           country: input.country,
           region_peru: input.regionPeru,
+          weight_kg: input.weightKg ?? null,
+          height_cm: input.heightCm ?? null,
+          bmi: input.bmi ?? null,
+          diet_intensity: input.trafficLight === 'ROJO' ? 'LEVE' : 'ESTRICTO',
+          work_routine: input.workRoutine ?? null,
+          cooking_mode: input.cookingMode ?? null,
+          available_cooking_time: input.availableCookingTime ?? null,
+          breakfast_habit: input.breakfastHabit ?? null,
+          daily_water_intake: input.dailyWaterIntake ?? null,
+          meals_per_day: input.mealsPerDay ?? null,
+          meal_schedule: input.mealSchedule ?? null,
+          prior_diet_experience: input.priorDietExperience ?? 'NUEVO_FASE_1',
           baseline_conditions: Array.from(new Set(input.conditions)),
+          other_conditions_text: input.otherConditionsText ?? null,
           medications: input.medications,
           current_goals: input.primaryGoal,
+          ai_intake_summary: input.aiIntakeSummary ?? null,
         },
         { onConflict: 'user_id' }
       );
@@ -316,6 +420,7 @@ export interface WebRoutesOptions {
   sessionSecret?: string;
   isProduction?: boolean;
   familyService?: FamilyPlanService;
+  llmClient?: JsonClassifierClient;
 }
 
 async function sendStaticFile(
@@ -394,8 +499,46 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
     const normalizedCountry = isPeru ? 'Perú' : data.country.trim();
     const effectiveRegionPeru: PeruRegion | null = isPeru ? (data.regionPeru ?? null) : null;
 
-    const evaluation = evaluateWebTrafficLight(data.conditions, data.age);
+    const computedAge =
+      (data.birthDate ? calculateAgeFromBirthDate(data.birthDate) : null) ?? data.age ?? 30;
+    const computedBmi = calculateBmi(data.weightKg, data.heightCm);
+    const extraConds = extractExtraConditionsFromFreeText(data.otherConditionsText);
+    const mergedConditions = Array.from(new Set([...data.conditions, ...extraConds]));
+
+    const evaluation = evaluateWebTrafficLight(
+      mergedConditions,
+      computedAge,
+      data.otherConditionsText
+    );
     const passwordHash = hashPassword(data.password);
+
+    const aiIntakeSummary = await generateIntakeSummary(
+      {
+        fullName: data.fullName,
+        age: computedAge,
+        birthDate: data.birthDate ?? null,
+        sex: data.sex,
+        country: normalizedCountry,
+        regionPeru: effectiveRegionPeru,
+        weightKg: data.weightKg ?? null,
+        heightCm: data.heightCm ?? null,
+        bmi: computedBmi,
+        primaryGoal: data.primaryGoal,
+        workRoutine: data.workRoutine ?? null,
+        cookingMode: data.cookingMode ?? null,
+        availableCookingTime: data.availableCookingTime ?? null,
+        breakfastHabit: data.breakfastHabit ?? null,
+        dailyWaterIntake: data.dailyWaterIntake ?? null,
+        mealsPerDay: data.mealsPerDay ?? null,
+        mealSchedule: data.mealSchedule ?? null,
+        priorDietExperience: data.priorDietExperience ?? 'NUEVO_FASE_1',
+        conditions: mergedConditions,
+        otherConditionsText: data.otherConditionsText ?? null,
+        medications: data.medications,
+        trafficLight: evaluation.trafficLight,
+      },
+      options.llmClient
+    );
 
     try {
       const saved = await options.persistence.registerLeadOrBlocked({
@@ -403,13 +546,27 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
         fullName: data.fullName,
         email: data.email.trim().toLowerCase(),
         passwordHash,
-        age: data.age,
+        age: computedAge,
+        birthDate: data.birthDate ?? null,
         sex: data.sex,
         country: normalizedCountry,
         regionPeru: effectiveRegionPeru,
+        weightKg: data.weightKg ?? null,
+        heightCm: data.heightCm ?? null,
+        bmi: computedBmi,
+        workRoutine: data.workRoutine ?? null,
+        cookingMode: data.cookingMode ?? null,
+        availableCookingTime: data.availableCookingTime ?? null,
+        breakfastHabit: data.breakfastHabit ?? null,
+        dailyWaterIntake: data.dailyWaterIntake ?? null,
+        mealsPerDay: data.mealsPerDay ?? null,
+        mealSchedule: data.mealSchedule ?? null,
+        priorDietExperience: data.priorDietExperience ?? 'NUEVO_FASE_1',
         primaryGoal: data.primaryGoal,
-        conditions: data.conditions,
+        conditions: mergedConditions,
+        otherConditionsText: data.otherConditionsText ?? null,
         medications: data.medications,
+        aiIntakeSummary,
         trafficLight: evaluation.trafficLight,
         status: evaluation.status,
       });
@@ -423,7 +580,7 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
 
       const botDigits = options.whatsappBotNumber.replace(/\D/g, '');
       const prefilledText = encodeURIComponent(
-        `Hola, soy ${data.fullName}. Acabo de completar mi registro web.`
+        `Hola, soy ${data.fullName}. Ya completé mi ficha en la web, dame mi indicación del Día 1.`
       );
       const whatsappUrl =
         evaluation.canProceedToWhatsApp && botDigits

@@ -23,6 +23,14 @@ export type WorkRoutine = 'OFICINA' | 'CALLE_OBRA' | 'MIXTO';
 
 export type CookingMode = 'OLLA_FAMILIAR' | 'COCINA_SEPARADA' | 'MENU_CALLE';
 
+export type AvailableCookingTime = 'MENOS_10_MIN' | '15_20_MIN' | 'CON_TIEMPO';
+
+export type BreakfastHabit = 'EN_CASA' | 'EN_CALLE' | 'NO_DESAYUNA';
+
+export type DailyWaterIntake = 'MENOS_3_VASOS' | '4_A_6_VASOS' | 'MAS_DE_2L';
+
+export type PriorDietExperience = 'NUEVO_FASE_1' | '2_A_4_SEMANAS' | 'MAS_DE_1_MES_FASE_2';
+
 export type RouterUrgency = 'LOW' | 'MEDIUM' | 'RED_FLAG';
 
 export type MediaType = 'text' | 'audio' | 'image_lab_ephemeral' | 'pdf_lab_ephemeral';
@@ -61,14 +69,25 @@ export interface BiologicalProfileRecord {
   id: string;
   user_id: string;
   age: number | null;
+  birth_date?: string | null;
   sex: 'M' | 'F' | 'OTRO' | null;
   country?: string | null;
   region_peru: PeruRegion | null;
   weight_kg?: number | null;
+  height_cm?: number | null;
+  bmi?: number | null;
   waist_reference?: string | null;
   diet_intensity?: DietIntensity | null;
   work_routine?: WorkRoutine | null;
   cooking_mode?: CookingMode | null;
+  available_cooking_time?: AvailableCookingTime | null;
+  breakfast_habit?: BreakfastHabit | null;
+  daily_water_intake?: DailyWaterIntake | null;
+  meals_per_day?: number | null;
+  meal_schedule?: string | null;
+  prior_diet_experience?: PriorDietExperience | null;
+  other_conditions_text?: string | null;
+  ai_intake_summary?: string | null;
   sleep_quality_score?: number | null;
   wakes_up_3am?: boolean | null;
   afternoon_energy_score?: number | null;

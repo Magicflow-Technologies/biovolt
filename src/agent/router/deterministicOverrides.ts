@@ -99,25 +99,35 @@ export function evaluateDeterministicOverrides(input: RoutingInput): RouteDecisi
 
   // PRIORIDAD 2: Override por estado del usuario
   if (user.status === 'LEAD') {
+    const hasRichWebIntake = Boolean(profile.ai_intake_summary);
     return {
-      primary_skills: ['00-embudo-cierre'],
+      primary_skills: hasRichWebIntake
+        ? ['00-embudo-cierre', '03-alimentacion-alta-densidad']
+        : ['00-embudo-cierre'],
       secondary_skills: [],
       needs_profile_update: false,
       urgency: 'LOW',
       detected_new_conditions: [],
-      reason: 'Override Prioridad 2: usuario en estado LEAD (solo embudo de cierre).',
+      reason: hasRichWebIntake
+        ? 'Override Prioridad 2: LEAD con ficha web completa (entregar Día 1 directo + cierre).'
+        : 'Override Prioridad 2: usuario en estado LEAD (solo embudo de cierre).',
       override_applied: true,
     };
   }
 
   if (user.status === 'ONBOARDING' || (user.status === 'ACTIVO_FASE_1' && !user.baseline_locked)) {
+    const hasRichWebIntake = Boolean(profile.ai_intake_summary);
     return {
-      primary_skills: ['01-linea-base'],
+      primary_skills: hasRichWebIntake
+        ? ['01-linea-base', '03-alimentacion-alta-densidad']
+        : ['01-linea-base'],
       secondary_skills: [],
-      needs_profile_update: true,
+      needs_profile_update: !hasRichWebIntake,
       urgency: 'LOW',
       detected_new_conditions: [],
-      reason: 'Override Prioridad 2: usuario en ONBOARDING / línea base sin bloquear.',
+      reason: hasRichWebIntake
+        ? 'Override Prioridad 2: ONBOARDING con ficha web completa (entregar Desayuno + Almuerzo Día 1 sin repetir preguntas).'
+        : 'Override Prioridad 2: usuario en ONBOARDING / línea base sin bloquear.',
       override_applied: true,
     };
   }

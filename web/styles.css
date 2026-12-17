@@ -1029,6 +1029,71 @@ h2 {
   }
 }
 
+/* WIZARD 3 PASOS DE REGISTRO */
+.wizard-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.wizard-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1.5px solid var(--border);
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.wizard-step.is-active {
+  background: linear-gradient(135deg, var(--pastel-cyan), var(--pastel-mint));
+  border-color: var(--primary);
+  color: var(--navy);
+}
+
+.wizard-step.is-done {
+  background: var(--green-bg);
+  border-color: #9de6c8;
+  color: var(--green-ink);
+}
+
+.wizard-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(15, 143, 168, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+}
+
+.wizard-step.is-active .wizard-num {
+  background: var(--primary);
+  color: #fff;
+}
+
+.wizard-step.is-done .wizard-num {
+  background: var(--green-ink);
+  color: #fff;
+}
+
+.wizard-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 620px) {
   .form-grid-2,
   .form-grid-3,
@@ -1038,5 +1103,14 @@ h2 {
 
   .register-card {
     padding: 20px;
+  }
+
+  .wizard-step {
+    font-size: 0.76rem;
+    padding: 8px 6px;
+  }
+
+  .wizard-nav .btn {
+    width: 100%;
   }
 }

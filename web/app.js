@@ -269,56 +269,147 @@
     resultPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    clearError();
+  // Navegación del Wizard de 3 pasos con validación por paso
+  const wizardPanes = Array.from(document.querySelectorAll('.wizard-pane'));
+  const wizardIndicators = Array.from(document.querySelectorAll('[data-step-indicator]'));
+  let currentWizardStep = 1;
 
+  function showWizardStep(step) {
+    currentWizardStep = step;
+    clearError();
+    wizardPanes.forEach((pane) => {
+      pane.hidden = Number(pane.getAttribute('data-step')) !== step;
+    });
+    wizardIndicators.forEach((ind) => {
+      const idx = Number(ind.getAttribute('data-step-indicator'));
+      ind.classList.toggle('is-active', idx === step);
+      ind.classList.toggle('is-done', idx < step);
+    });
+    form?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function validateStep1() {
     const fullName = document.getElementById('fullName').value.trim();
     const phoneNumber = document.getElementById('phoneNumber').value.trim();
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
     const passwordConfirm = document.getElementById('passwordConfirm').value;
-    const ageRaw = document.getElementById('age').value.trim();
+    const birthDate = document.getElementById('birthDate').value.trim();
+    const sex = document.getElementById('sex').value;
+    const country = document.getElementById('country').value;
+    const regionPeru = document.getElementById('regionPeru').value;
+    const heightCm = Number(document.getElementById('heightCm').value);
+    const weightKg = Number(document.getElementById('weightKg').value);
+    const primaryGoal = document.getElementById('primaryGoal').value;
+
+    if (fullName.length < 2) return 'Por favor ingresa tu nombre completo.';
+    if (!phoneNumber) return 'Por favor ingresa tu número de WhatsApp.';
+    if (!email || !email.includes('@')) return 'Por favor ingresa un correo electrónico válido.';
+    if (password.length < 6) return 'La contraseña debe tener al menos 6 caracteres.';
+    if (password !== passwordConfirm) return 'Las contraseñas no coinciden. Verifica ambos campos.';
+    if (!birthDate) return 'Por favor ingresa tu fecha de nacimiento.';
+    if (!sex || !country) return 'Completa tu sexo y país.';
+    if (country === 'Perú' && !regionPeru) return 'Selecciona tu región del Perú (Costa, Sierra o Selva).';
+    if (!heightCm || heightCm < 100 || heightCm > 230) return 'Ingresa una talla válida en centímetros (ej. 165).';
+    if (!weightKg || weightKg < 25 || weightKg > 280) return 'Ingresa tu peso aproximado en kilos (ej. 78).';
+    if (!primaryGoal) return 'Selecciona tu objetivo principal.';
+    return null;
+  }
+
+  function validateStep2() {
+    const workRoutine = document.getElementById('workRoutine').value;
+    const availableCookingTime = document.getElementById('availableCookingTime').value;
+    const breakfastHabit = document.getElementById('breakfastHabit').value;
+    const cookingMode = document.getElementById('cookingMode').value;
+    const dailyWaterIntake = document.getElementById('dailyWaterIntake').value;
+    const mealsPerDay = document.getElementById('mealsPerDay').value;
+    const firstMealTime = document.getElementById('firstMealTime').value;
+    const lastMealTime = document.getElementById('lastMealTime').value;
+
+    if (!workRoutine || !availableCookingTime) {
+      return 'Indica tu rutina laboral y cuánto tiempo dispones para cocinar.';
+    }
+    if (!breakfastHabit || !cookingMode) {
+      return 'Indica cómo resuelves normalmente tu desayuno y tu almuerzo.';
+    }
+    if (!dailyWaterIntake || !mealsPerDay || !firstMealTime || !lastMealTime) {
+      return 'Completa cuánta agua tomas, cuántas veces comes y tus horarios aproximados.';
+    }
+    return null;
+  }
+
+  document.addEventListener('click', (event) => {
+    const nextBtn = event.target.closest('[data-wizard-next]');
+    if (nextBtn) {
+      const targetStep = Number(nextBtn.getAttribute('data-wizard-next'));
+      if (currentWizardStep === 1) {
+        const err = validateStep1();
+        if (err) {
+          showError(err);
+          return;
+        }
+      } else if (currentWizardStep === 2) {
+        const err = validateStep2();
+        if (err) {
+          showError(err);
+          return;
+        }
+      }
+      showWizardStep(targetStep);
+      return;
+    }
+
+    const prevBtn = event.target.closest('[data-wizard-prev]');
+    if (prevBtn) {
+      showWizardStep(Number(prevBtn.getAttribute('data-wizard-prev')));
+    }
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearError();
+
+    const err1 = validateStep1();
+    if (err1) {
+      showWizardStep(1);
+      showError(err1);
+      return;
+    }
+    const err2 = validateStep2();
+    if (err2) {
+      showWizardStep(2);
+      showError(err2);
+      return;
+    }
+
+    const fullName = document.getElementById('fullName').value.trim();
+    const phoneNumber = document.getElementById('phoneNumber').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const birthDate = document.getElementById('birthDate').value.trim();
     const sex = document.getElementById('sex').value;
     const country = document.getElementById('country').value;
     const regionPeru = document.getElementById('regionPeru').value;
     const isPeru = country === 'Perú';
+    const heightCm = Number(document.getElementById('heightCm').value);
+    const weightKg = Number(document.getElementById('weightKg').value);
     const primaryGoal = document.getElementById('primaryGoal').value;
+
+    const workRoutine = document.getElementById('workRoutine').value;
+    const availableCookingTime = document.getElementById('availableCookingTime').value;
+    const breakfastHabit = document.getElementById('breakfastHabit').value;
+    const cookingMode = document.getElementById('cookingMode').value;
+    const dailyWaterIntake = document.getElementById('dailyWaterIntake').value;
+    const mealsPerDay = Number(document.getElementById('mealsPerDay').value);
+    const firstMealTime = document.getElementById('firstMealTime').value;
+    const lastMealTime = document.getElementById('lastMealTime').value;
+    const mealSchedule = `Primera comida: ${firstMealTime} · Última comida: ${lastMealTime}`;
+    const priorDietExperience = document.getElementById('priorDietExperience').value;
+
+    const otherConditionsText = document.getElementById('otherConditionsText').value.trim();
     const medicationsRaw = document.getElementById('medications').value.trim();
     const acceptedConsent = document.getElementById('acceptedConsent').checked;
 
-    if (fullName.length < 2) {
-      showError('Por favor ingresa tu nombre completo.');
-      return;
-    }
-    if (!phoneNumber) {
-      showError('Por favor ingresa tu número de WhatsApp.');
-      return;
-    }
-    if (!email || !email.includes('@')) {
-      showError('Por favor ingresa un correo electrónico válido.');
-      return;
-    }
-    if (password.length < 6) {
-      showError('La contraseña debe tener al menos 6 caracteres.');
-      return;
-    }
-    if (password !== passwordConfirm) {
-      showError('Las contraseñas no coinciden. Verifica ambos campos.');
-      return;
-    }
-    if (!ageRaw || Number(ageRaw) < 1 || Number(ageRaw) > 120) {
-      showError('Por favor ingresa una edad válida.');
-      return;
-    }
-    if (!sex || !country || !primaryGoal) {
-      showError('Completa sexo, país y tu objetivo principal.');
-      return;
-    }
-    if (isPeru && !regionPeru) {
-      showError('Selecciona tu región del Perú (Costa, Sierra o Selva).');
-      return;
-    }
     if (!acceptedConsent) {
       showError('Debes confirmar el consentimiento informado de privacidad para continuar.');
       return;
@@ -336,7 +427,7 @@
       : [];
 
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Evaluando tu semáforo…';
+    submitBtn.textContent = 'Analizando tu ficha y armando tu Día 1…';
 
     try {
       const response = await fetch('/api/register', {
@@ -347,12 +438,23 @@
           phoneNumber,
           email,
           password,
-          age: Number(ageRaw),
+          birthDate,
           sex,
           country,
           regionPeru: isPeru ? regionPeru : null,
+          heightCm,
+          weightKg,
+          workRoutine,
+          availableCookingTime,
+          breakfastHabit,
+          cookingMode,
+          dailyWaterIntake,
+          mealsPerDay,
+          mealSchedule,
+          priorDietExperience,
           primaryGoal,
           conditions,
+          otherConditionsText: otherConditionsText || null,
           medications,
           acceptedConsent: true,
           ...(inviteToken ? { inviteToken } : {}),
@@ -363,7 +465,7 @@
       if (!response.ok) {
         showError(data.error || 'No pudimos procesar tu registro. Revisa tus datos e intenta nuevamente.');
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Evaluar mi semáforo y activar acceso';
+        submitBtn.textContent = 'Evaluar y generar mi Día 1 →';
         return;
       }
 
@@ -371,7 +473,7 @@
     } catch {
       showError('Error de conexión con el servidor. Intenta nuevamente en unos segundos.');
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Evaluar mi semáforo y activar acceso';
+      submitBtn.textContent = 'Evaluar y generar mi Día 1 →';
     }
   });
 })();
