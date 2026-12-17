@@ -404,6 +404,8 @@
     const firstMealTime = document.getElementById('firstMealTime').value;
     const lastMealTime = document.getElementById('lastMealTime').value;
     const mealSchedule = `Primera comida: ${firstMealTime} · Última comida: ${lastMealTime}`;
+    const preferredCookingFat = document.getElementById('preferredCookingFat').value;
+    const baseStaplesStatus = document.getElementById('baseStaplesStatus').value;
     const priorDietExperience = document.getElementById('priorDietExperience').value;
 
     const otherConditionsText = document.getElementById('otherConditionsText').value.trim();
@@ -451,6 +453,8 @@
           dailyWaterIntake,
           mealsPerDay,
           mealSchedule,
+          preferredCookingFat,
+          baseStaplesStatus,
           priorDietExperience,
           primaryGoal,
           conditions,

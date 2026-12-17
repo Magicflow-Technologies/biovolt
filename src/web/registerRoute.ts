@@ -5,10 +5,12 @@ import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type {
   AvailableCookingTime,
+  BaseStaplesStatus,
   BreakfastHabit,
   CookingMode,
   DailyWaterIntake,
   PeruRegion,
+  PreferredCookingFat,
   PriorDietExperience,
   TrafficLight,
   UserStatus,
@@ -105,6 +107,11 @@ export const webRegistrationSchema = z
       .enum(['NUEVO_FASE_1', '2_A_4_SEMANAS', 'MAS_DE_1_MES_FASE_2'])
       .nullable()
       .optional(),
+    preferredCookingFat: z
+      .enum(['MANTECA_CERDO', 'ACEITE_COCO', 'ACEITE_OLIVA', 'MANTEQUILLA_REAL'])
+      .nullable()
+      .optional(),
+    baseStaplesStatus: z.enum(['DISPONIBLE', 'POR_CONSEGUIR']).nullable().optional(),
     primaryGoal: z.string().trim().min(3).max(160),
     conditions: z.array(z.enum(ALLOWED_WEB_CONDITIONS)).default([]),
     otherConditionsText: z.string().trim().max(240).nullable().optional(),
@@ -227,6 +234,8 @@ export interface WebRegistrationPersistence {
     mealsPerDay?: number | null;
     mealSchedule?: string | null;
     priorDietExperience?: PriorDietExperience | null;
+    preferredCookingFat?: PreferredCookingFat | null;
+    baseStaplesStatus?: BaseStaplesStatus | null;
     primaryGoal: string;
     conditions: string[];
     otherConditionsText?: string | null;
@@ -267,6 +276,8 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
     mealsPerDay?: number | null;
     mealSchedule?: string | null;
     priorDietExperience?: PriorDietExperience | null;
+    preferredCookingFat?: PreferredCookingFat | null;
+    baseStaplesStatus?: BaseStaplesStatus | null;
     primaryGoal: string;
     conditions: string[];
     otherConditionsText?: string | null;
@@ -386,6 +397,8 @@ export class SupabaseWebRegistrationPersistence implements WebRegistrationPersis
           meals_per_day: input.mealsPerDay ?? null,
           meal_schedule: input.mealSchedule ?? null,
           prior_diet_experience: input.priorDietExperience ?? 'NUEVO_FASE_1',
+          preferred_cooking_fat: input.preferredCookingFat ?? 'MANTECA_CERDO',
+          base_staples_status: input.baseStaplesStatus ?? 'DISPONIBLE',
           baseline_conditions: Array.from(new Set(input.conditions)),
           other_conditions_text: input.otherConditionsText ?? null,
           medications: input.medications,
@@ -532,6 +545,8 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
         mealsPerDay: data.mealsPerDay ?? null,
         mealSchedule: data.mealSchedule ?? null,
         priorDietExperience: data.priorDietExperience ?? 'NUEVO_FASE_1',
+        preferredCookingFat: data.preferredCookingFat ?? 'MANTECA_CERDO',
+        baseStaplesStatus: data.baseStaplesStatus ?? 'DISPONIBLE',
         conditions: mergedConditions,
         otherConditionsText: data.otherConditionsText ?? null,
         medications: data.medications,
@@ -562,6 +577,8 @@ export function registerWebRoutes(app: FastifyInstance, options: WebRoutesOption
         mealsPerDay: data.mealsPerDay ?? null,
         mealSchedule: data.mealSchedule ?? null,
         priorDietExperience: data.priorDietExperience ?? 'NUEVO_FASE_1',
+        preferredCookingFat: data.preferredCookingFat ?? 'MANTECA_CERDO',
+        baseStaplesStatus: data.baseStaplesStatus ?? 'DISPONIBLE',
         primaryGoal: data.primaryGoal,
         conditions: mergedConditions,
         otherConditionsText: data.otherConditionsText ?? null,

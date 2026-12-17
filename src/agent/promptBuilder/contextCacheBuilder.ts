@@ -98,6 +98,19 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
     `- Agua al día: ${input.profile.daily_water_intake ?? 'No registrado'} · Comidas al día: ${
       input.profile.meals_per_day ?? '?'
     } · Horarios habituales: ${input.profile.meal_schedule ?? 'No registrados'}`,
+    `- Grasa base elegida para cocinar: ${
+      input.profile.preferred_cooking_fat === 'ACEITE_COCO'
+        ? 'ACEITE_COCO (aceite de coco virgen)'
+        : input.profile.preferred_cooking_fat === 'ACEITE_OLIVA'
+          ? 'ACEITE_OLIVA (aceite de oliva extra virgen)'
+          : input.profile.preferred_cooking_fat === 'MANTEQUILLA_REAL'
+            ? 'MANTEQUILLA_REAL (mantequilla real de vaca, no margarina)'
+            : 'MANTECA_CERDO (manteca natural de cerdo — Base #1 oficial)'
+    } · Kit base (grasa natural, sal rosada, limón, palta): ${
+      input.profile.base_staples_status === 'POR_CONSEGUIR'
+        ? 'AÚN POR CONSEGUIR (indicarle en 1 línea comprar estos 4 insumos para arrancar)'
+        : 'Disponible / fácil de conseguir'
+    }`,
     `- Sueño (1-5) / Despertar 3 a.m. / Energía 4 p.m. (1-5): ${
       input.profile.sleep_quality_score ?? '?'
     } / ${

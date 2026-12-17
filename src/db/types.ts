@@ -31,6 +31,14 @@ export type DailyWaterIntake = 'MENOS_3_VASOS' | '4_A_6_VASOS' | 'MAS_DE_2L';
 
 export type PriorDietExperience = 'NUEVO_FASE_1' | '2_A_4_SEMANAS' | 'MAS_DE_1_MES_FASE_2';
 
+export type PreferredCookingFat =
+  | 'MANTECA_CERDO'
+  | 'ACEITE_COCO'
+  | 'ACEITE_OLIVA'
+  | 'MANTEQUILLA_REAL';
+
+export type BaseStaplesStatus = 'DISPONIBLE' | 'POR_CONSEGUIR';
+
 export type RouterUrgency = 'LOW' | 'MEDIUM' | 'RED_FLAG';
 
 export type MediaType = 'text' | 'audio' | 'image_lab_ephemeral' | 'pdf_lab_ephemeral';
@@ -86,6 +94,8 @@ export interface BiologicalProfileRecord {
   meals_per_day?: number | null;
   meal_schedule?: string | null;
   prior_diet_experience?: PriorDietExperience | null;
+  preferred_cooking_fat?: PreferredCookingFat | null;
+  base_staples_status?: BaseStaplesStatus | null;
   other_conditions_text?: string | null;
   ai_intake_summary?: string | null;
   sleep_quality_score?: number | null;

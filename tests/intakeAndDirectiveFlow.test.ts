@@ -56,6 +56,8 @@ describe('Ficha Web Completa (3 pasos), Resumen IA y Flujo Directivo Día 1', ()
       mealsPerDay: 3,
       mealSchedule: 'Primera comida: 07:30 · Última comida: 21:00',
       priorDietExperience: 'NUEVO_FASE_1',
+      preferredCookingFat: 'MANTECA_CERDO',
+      baseStaplesStatus: 'POR_CONSEGUIR',
       conditions: ['trigliceridos_colesterol_altos'],
       otherConditionsText: 'Triglicéridos en 290',
       medications: [],
@@ -65,6 +67,8 @@ describe('Ficha Web Completa (3 pasos), Resumen IA y Flujo Directivo Día 1', ()
     expect(summaryPhase1).toContain('FASE_1_ESTRICTA');
     expect(summaryPhase1).toContain('36.2');
     expect(summaryPhase1).toContain('DESAYUNO FUERTE');
+    expect(summaryPhase1).toContain('Manteca natural de cerdo');
+    expect(summaryPhase1).toContain('POR CONSEGUIR');
 
     const summaryPhase2 = buildDeterministicIntakeSummary({
       fullName: 'Ana',

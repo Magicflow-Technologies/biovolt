@@ -1,9 +1,11 @@
 import type {
   AvailableCookingTime,
+  BaseStaplesStatus,
   BreakfastHabit,
   CookingMode,
   DailyWaterIntake,
   PeruRegion,
+  PreferredCookingFat,
   PriorDietExperience,
   TrafficLight,
   WorkRoutine,
@@ -29,6 +31,8 @@ export interface IntakeProfileInput {
   mealsPerDay?: number | null;
   mealSchedule?: string | null;
   priorDietExperience?: PriorDietExperience | null;
+  preferredCookingFat?: PreferredCookingFat | null;
+  baseStaplesStatus?: BaseStaplesStatus | null;
   conditions: string[];
   otherConditionsText?: string | null;
   medications: string[];
@@ -151,6 +155,19 @@ export function buildDeterministicIntakeSummary(input: IntakeProfileInput): stri
   if (input.dailyWaterIntake) logisticsParts.push(`Agua: ${input.dailyWaterIntake}`);
   if (input.mealsPerDay) logisticsParts.push(`Comidas/día: ${input.mealsPerDay}`);
   if (input.mealSchedule) logisticsParts.push(`Horarios: ${input.mealSchedule}`);
+  const fatLabelMap: Record<PreferredCookingFat, string> = {
+    MANTECA_CERDO: 'Manteca natural de cerdo (Base #1)',
+    ACEITE_COCO: 'Aceite de coco virgen',
+    ACEITE_OLIVA: 'Aceite de oliva extra virgen',
+    MANTEQUILLA_REAL: 'Mantequilla real de vaca',
+  };
+  const chosenFat = fatLabelMap[input.preferredCookingFat ?? 'MANTECA_CERDO'];
+  logisticsParts.push(`Grasa elegida: ${chosenFat}`);
+  if (input.baseStaplesStatus === 'POR_CONSEGUIR') {
+    logisticsParts.push('Kit base (grasa natural, sal rosada, limón, palta): AÚN POR CONSEGUIR');
+  } else {
+    logisticsParts.push('Kit base: Disponible/fácil de conseguir');
+  }
 
   const condList = [
     ...input.conditions,
@@ -177,7 +194,7 @@ Incluye en "summary":
 2) Lectura física directa (talla, peso, IMC y prioridad principal).
 3) Logística exacta de desayuno, almuerzo (olla familiar/táper/menú calle), agua y horarios.
 4) Candados obligatorios según condiciones y campo "otros".
-5) Estrategia directa del Día 1: 1 desayuno concreto bien servido + 1 almuerzo concreto adaptado a su logística (anticipando blindar desayuno si almuerza menú en calle).
+5) Estrategia directa del Día 1: 1 desayuno concreto bien servido + 1 almuerzo concreto adaptado a su logística, usando SIEMPRE su grasa elegida (por defecto manteca natural de cerdo; alternativas: aceite de coco, oliva o mantequilla real) y el kit base (sal rosada, limón y palta/aguacate, respetando candados clínicos).
 Devuelve EXCLUSIVAMENTE JSON: {"summary": "..."}`;
 
 export async function generateIntakeSummary(

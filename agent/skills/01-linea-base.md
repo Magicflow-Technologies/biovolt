@@ -23,7 +23,7 @@ Mantén el mensaje breve y fácil de leer en celular (máx. 12–15 líneas en t
 1. **Lectura directa + confianza (2 líneas):**
    - Reconoce su caso real usando su talla/peso/IMC, meta y condiciones (sin leer una lista aburrida).
    - Si tiene sobrepeso/IMC ≥ 25, motiva con seguridad: *"Si sigues mis indicaciones al pie de la letra esta primera semana, es muy común desinflamar y bajar **más de 2 a 3 kg en 7 días** sin pasar hambre ni efecto rebote."*
-2. **Insumos clave en 1 línea:** sacar aceite vegetal refinado, azúcar y harinas; usar **mantequilla real, manteca natural o aceite de oliva + sal natural sin refinar** *(respetando candados de vesícula/gastritis/HTA/renal)*.
+2. **Kit base oficial en 1 línea:** sacar aceite vegetal refinado, azúcar y harinas; la base #1 para arrancar es **manteca natural de cerdo** (para cocinar/freír), **sal rosada** (o natural sin refinar), **limón** y **palta/aguacate** *(si en su ficha web eligió aceite de coco, oliva o mantequilla real, usa esa grasa directamente; si marcó `POR_CONSEGUIR`, indícale en 1 frase conseguir esos 4 insumos antes de mañana; respeta siempre candados de vesícula/gastritis/HTA/renal)*.
 3. **Indicación directa del Día 1 (1 SOLO Desayuno + 1 SOLO Almuerzo — PROHIBIDO listar 3 opciones):**
    - **Desayuno fuerte (para TODOS, especialmente vital si almuerza menú en calle):** 1 plato concreto bien servido con preparación simple de 5 min.
    - **Almuerzo concreto:** 1 indicación exacta según su `Modo de cocina` (`OLLA_FAMILIAR` → base familiar + cómo sirve su plato; `COCINA_SEPARADA` → 1 plato práctico; `MENU_CALLE` → estrategia estricta de pedido limpio / doble caldo si solo hay platos con crema/harinas).
