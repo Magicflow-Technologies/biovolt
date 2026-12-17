@@ -182,6 +182,7 @@ async function bootstrap(): Promise<void> {
     proactiveService,
     familyService,
     supportChatStore,
+    llmClient: deepseekClient,
     adminPassword: env.ADMIN_PASSWORD,
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',

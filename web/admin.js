@@ -16,9 +16,11 @@
   const proactiveStatusBadge = document.getElementById('proactiveStatusBadge');
   const proactiveStatusSub = document.getElementById('proactiveStatusSub');
   const proactiveTarget = document.getElementById('proactiveTarget');
+  const proactiveUserContextBox = document.getElementById('proactiveUserContextBox');
   const proactiveMessageInput = document.getElementById('proactiveMessageInput');
   const proactivePreviewText = document.getElementById('proactivePreviewText');
   const sendProactiveBtn = document.getElementById('sendProactiveBtn');
+  const suggestProactiveAiBtn = document.getElementById('suggestProactiveAiBtn');
   const previewInactiveBtn = document.getElementById('previewInactiveBtn');
   const sendInactiveNowBtn = document.getElementById('sendInactiveNowBtn');
   const inactivePreviewBox = document.getElementById('inactivePreviewBox');
@@ -27,18 +29,70 @@
   const refreshAdminSupportBtn = document.getElementById('refreshAdminSupportBtn');
   const adminSupportThreads = document.getElementById('adminSupportThreads');
   const adminSupportChatHeader = document.getElementById('adminSupportChatHeader');
+  const adminSupportContextBox = document.getElementById('adminSupportContextBox');
   const adminSupportMessages = document.getElementById('adminSupportMessages');
   const adminSupportReplyForm = document.getElementById('adminSupportReplyForm');
   const adminSupportReplyInput = document.getElementById('adminSupportReplyInput');
+  const adminSupportSuggestBtn = document.getElementById('adminSupportSuggestBtn');
   const adminSupportReplyBtn = document.getElementById('adminSupportReplyBtn');
   let selectedSupportUserId = null;
   let cachedSupportThreads = [];
+  let cachedUsers = [];
 
   function escapeHtml(text) {
     return String(text)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
+  }
+
+  function renderUserContextBox(containerEl, ctx) {
+    if (!containerEl) return;
+    if (!ctx) {
+      containerEl.hidden = true;
+      containerEl.innerHTML = '';
+      return;
+    }
+
+    const days = typeof ctx.inactiveDays === 'number' ? ctx.inactiveDays : 0;
+    const activityBadge = ctx.neverChatted
+      ? `<span class="badge ${days >= 3 ? 'badge-AMARILLO' : 'badge-neutral'}">Sin escribir aún (${days}d)</span>`
+      : days >= 3
+        ? `<span class="badge ${days >= 7 ? 'badge-ROJO' : 'badge-AMARILLO'}">${days} días sin escribir</span>`
+        : `<span class="badge badge-VERDE">${days === 0 ? 'Chat hoy' : `Último chat: hace ${days}d`}</span>`;
+
+    const summaryTitle = ctx.conversationSummary
+      ? 'En qué se quedó la última conversación:'
+      : ctx.aiIntakeSummary
+        ? 'Resumen inicial de ficha (aún sin seguimiento en chat):'
+        : 'Resumen de seguimiento:';
+    const summaryBody =
+      ctx.conversationSummary ||
+      ctx.aiIntakeSummary ||
+      'Aún no hay resumen registrado para este usuario.';
+
+    const metaExtras = [
+      ctx.currentGoals ? `Objetivo: ${ctx.currentGoals}` : '',
+      ctx.cookingMode ? `Cocina: ${ctx.cookingMode}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    containerEl.hidden = false;
+    containerEl.innerHTML = `
+      <div class="ai-context-meta">
+        <span class="badge badge-neutral">${escapeHtml(ctx.status || 'SIN ESTADO')}</span>
+        <span class="badge badge-${escapeHtml(ctx.trafficLight || 'VERDE')}">${escapeHtml(ctx.trafficLight || 'VERDE')}</span>
+        <span class="badge badge-neutral">${escapeHtml(ctx.planType || '')}${ctx.subscriptionStatus ? ` · ${escapeHtml(ctx.subscriptionStatus)}` : ''}</span>
+        ${activityBadge}
+      </div>
+      ${metaExtras ? `<div style="font-size:0.78rem; color:var(--muted); margin-bottom:4px">${escapeHtml(metaExtras)}</div>` : ''}
+      <div style="font-size:0.78rem; font-weight:700; color:var(--navy)">${escapeHtml(summaryTitle)}</div>
+      <div class="ai-context-summary">${escapeHtml(summaryBody)}</div>
+      <div style="font-size:0.72rem; color:var(--muted); margin-top:4px">
+        Solo resumen operativo (sin historial crudo de WhatsApp ni valores de laboratorio).
+      </div>
+    `;
   }
 
   function showFeedback(text, isError) {
@@ -149,6 +203,7 @@
     if (!res.ok) return;
 
     const { users } = await res.json();
+    cachedUsers = Array.isArray(users) ? users : [];
     const tbody = document.getElementById('usersTableBody');
 
     if (proactiveTarget && Array.isArray(users)) {
@@ -165,6 +220,7 @@
         proactiveTarget.value = prevVal;
       }
       updateProactivePreview();
+      updateProactiveUserContext();
     }
 
     if (!users || users.length === 0) {
@@ -447,8 +503,62 @@
     proactivePreviewText.textContent = `Hola ${firstName}, te escribe tu acompañante de BioVolt para compartirte una actualización sobre tu seguimiento:\n\n${msg}\n\nCuando tengas un momento, respóndeme por aquí si deseas continuar o tienes alguna consulta.`;
   }
 
+  function updateProactiveUserContext() {
+    const val = proactiveTarget?.value || 'ALL_ACTIVE';
+    const isSingle = val.startsWith('USER:');
+    if (suggestProactiveAiBtn) {
+      suggestProactiveAiBtn.hidden = !isSingle;
+    }
+    if (!isSingle) {
+      renderUserContextBox(proactiveUserContextBox, null);
+      return;
+    }
+    const uid = val.slice(5);
+    const user = cachedUsers.find((u) => u.id === uid) || null;
+    renderUserContextBox(proactiveUserContextBox, user);
+  }
+
   proactiveMessageInput?.addEventListener('input', updateProactivePreview);
-  proactiveTarget?.addEventListener('change', updateProactivePreview);
+  proactiveTarget?.addEventListener('change', () => {
+    updateProactivePreview();
+    updateProactiveUserContext();
+  });
+
+  suggestProactiveAiBtn?.addEventListener('click', async () => {
+    const val = proactiveTarget?.value || '';
+    if (!val.startsWith('USER:')) return;
+    const userId = val.slice(5);
+
+    const prevText = suggestProactiveAiBtn.textContent;
+    suggestProactiveAiBtn.disabled = true;
+    suggestProactiveAiBtn.textContent = '✨ Generando…';
+    try {
+      const res = await fetch('/api/admin/ai/suggest-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'PROACTIVE', userId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'No se pudo generar la sugerencia.', true);
+      } else if (data.suggestion && proactiveMessageInput) {
+        proactiveMessageInput.value = data.suggestion;
+        updateProactivePreview();
+        proactiveMessageInput.focus();
+        showFeedback(
+          data.source === 'AI'
+            ? 'Borrador sugerido con IA listo. Revísalo o edítalo antes de enviar.'
+            : 'Borrador base generado con el resumen del cliente. Revísalo antes de enviar.',
+          false
+        );
+      }
+    } catch {
+      showFeedback('Error de red al pedir sugerencia con IA.', true);
+    } finally {
+      suggestProactiveAiBtn.disabled = false;
+      suggestProactiveAiBtn.textContent = prevText;
+    }
+  });
 
   sendProactiveBtn?.addEventListener('click', async () => {
     const message = (proactiveMessageInput?.value || '').trim();
@@ -745,7 +855,8 @@
     try {
       const res = await fetch(`/api/admin/support/threads/${encodeURIComponent(userId)}`);
       if (!res.ok) return;
-      const { messages } = await res.json();
+      const { messages, context } = await res.json();
+      renderUserContextBox(adminSupportContextBox, context || null);
       if (!adminSupportMessages) return;
 
       if (!Array.isArray(messages) || messages.length === 0) {
@@ -789,6 +900,38 @@
   });
 
   refreshAdminSupportBtn?.addEventListener('click', () => void loadAdminSupportThreads());
+
+  adminSupportSuggestBtn?.addEventListener('click', async () => {
+    if (!selectedSupportUserId) return;
+    const prevText = adminSupportSuggestBtn.textContent;
+    adminSupportSuggestBtn.disabled = true;
+    adminSupportSuggestBtn.textContent = '✨ Generando…';
+    try {
+      const res = await fetch('/api/admin/ai/suggest-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'SUPPORT', userId: selectedSupportUserId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'No se pudo generar la respuesta sugerida.', true);
+      } else if (data.suggestion && adminSupportReplyInput) {
+        adminSupportReplyInput.value = data.suggestion;
+        adminSupportReplyInput.focus();
+        showFeedback(
+          data.source === 'AI'
+            ? 'Respuesta sugerida con IA lista. Revísala y haz clic en Responder.'
+            : 'Borrador base generado. Revísalo antes de responder.',
+          false
+        );
+      }
+    } catch {
+      showFeedback('Error de red al generar respuesta sugerida.', true);
+    } finally {
+      adminSupportSuggestBtn.disabled = false;
+      adminSupportSuggestBtn.textContent = prevText;
+    }
+  });
 
   adminSupportReplyForm?.addEventListener('submit', async (event) => {
     event.preventDefault();

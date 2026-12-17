@@ -247,6 +247,40 @@
         color: var(--amber-ink);
         border-color: #f3d59c;
       }
+      .btn-ai {
+        background: #eef6ff;
+        color: #0e4a7c;
+        border: 1.5px solid #b8d7f5;
+        font-weight: 700;
+      }
+      .btn-ai:hover:not(:disabled) {
+        background: #dfeeff;
+      }
+      .ai-context-box {
+        background: #f2f9f8;
+        border: 1.5px solid #cde5e2;
+        border-radius: 12px;
+        padding: 11px 13px;
+        margin-bottom: 10px;
+        font-size: 0.84rem;
+        line-height: 1.42;
+        color: var(--ink);
+      }
+      .ai-context-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .ai-context-summary {
+        color: var(--navy);
+        background: #fff;
+        border: 1px solid #d9ece9;
+        border-radius: 9px;
+        padding: 8px 10px;
+        margin-top: 4px;
+      }
       .bottom-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -434,9 +468,10 @@
               </div>
 
               <div class="support-admin-chat">
-                <div id="adminSupportChatHeader" style="font-weight:700; color:var(--navy); font-size:0.92rem; margin-bottom:10px">
+                <div id="adminSupportChatHeader" style="font-weight:700; color:var(--navy); font-size:0.92rem; margin-bottom:8px">
                   Selecciona una conversación a la izquierda
                 </div>
+                <div id="adminSupportContextBox" class="ai-context-box" hidden></div>
                 <div id="adminSupportMessages" class="support-admin-messages">
                   <div style="color:var(--muted); font-size:0.86rem">
                     Aquí aparecerá el historial del chat de soporte del usuario seleccionado.
@@ -451,6 +486,14 @@
                     placeholder="Escribe tu respuesta para el usuario…"
                     style="flex:1; min-width:200px; padding:10px 12px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit; background:#fff"
                   />
+                  <button
+                    id="adminSupportSuggestBtn"
+                    type="button"
+                    class="btn btn-ai btn-sm"
+                    title="Generar un borrador de respuesta usando el resumen de seguimiento y la consulta del cliente"
+                  >
+                    ✨ Sugerir con IA
+                  </button>
                   <button id="adminSupportReplyBtn" type="submit" class="btn btn-primary btn-sm">
                     Responder →
                   </button>
@@ -503,6 +546,8 @@
               </button>
             </div>
 
+            <div id="proactiveUserContextBox" class="ai-context-box" hidden></div>
+
             <textarea
               id="proactiveMessageInput"
               rows="3"
@@ -543,6 +588,15 @@
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
               <button type="button" id="sendProactiveBtn" class="btn btn-wa btn-sm">
                 Enviar aviso por WhatsApp
+              </button>
+              <button
+                type="button"
+                id="suggestProactiveAiBtn"
+                class="btn btn-ai btn-sm"
+                hidden
+                title="Generar un borrador personalizado para {{2}} según en qué se quedó este cliente"
+              >
+                ✨ Sugerir mensaje con IA
               </button>
               <span style="font-size: 0.8rem; color: var(--muted)">
                 Requiere tener aprobada y activada <code>META_WA_TEMPLATE_GENERAL=biovolt_aviso_general</code> en <code>.env</code>.

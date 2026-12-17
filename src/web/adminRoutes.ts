@@ -3,6 +3,8 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
+import type { ConversationalLlmClient } from '../agent/deepseekClient.js';
+import { generateAdminMessageSuggestion } from '../agent/proactive/adminSuggestionService.js';
 import type { ProactiveFollowupService } from '../agent/proactive/proactiveFollowupService.js';
 import type { PlanType, TrafficLight, UserRecord, UserStatus } from '../db/types.js';
 import {
@@ -74,6 +76,9 @@ export interface AdminUserRow {
   baselineConditions: string[];
   confirmedLabFlags: string[];
   lastUserMessageAt?: string | null;
+  conversationSummary?: string | null;
+  aiIntakeSummary?: string | null;
+  cookingMode?: string | null;
 }
 
 export interface AdminOverviewData {
@@ -111,6 +116,7 @@ export interface AdminOverviewData {
 
 export interface AdminStore {
   listUsersWithProfiles(): Promise<AdminUserRow[]>;
+  getUserContextForAdmin?(userId: string): Promise<AdminUserRow | null>;
   getUserById(userId: string): Promise<UserRecord | null>;
   findUserByPhone?(phoneNumber: string): Promise<UserRecord | null>;
   updateUserFields(userId: string, fields: Partial<UserRecord>): Promise<UserRecord>;
@@ -127,7 +133,9 @@ export class SupabaseAdminStore implements AdminStore {
       this.supabase.from('users').select('*').order('updated_at', { ascending: false }).limit(500),
       this.supabase
         .from('biological_profiles')
-        .select('user_id, country, region_peru, age, current_goals, baseline_conditions'),
+        .select(
+          'user_id, country, region_peru, age, current_goals, baseline_conditions, conversation_summary, ai_intake_summary, cooking_mode'
+        ),
       this.supabase
         .from('user_lab_flags')
         .select('user_id, flag_code')
@@ -153,6 +161,9 @@ export class SupabaseAdminStore implements AdminStore {
         age: number | null;
         current_goals: string | null;
         baseline_conditions: string[];
+        conversation_summary: string | null;
+        ai_intake_summary: string | null;
+        cooking_mode: string | null;
       }
     >();
 
@@ -165,6 +176,9 @@ export class SupabaseAdminStore implements AdminStore {
         baseline_conditions: Array.isArray(p.baseline_conditions)
           ? (p.baseline_conditions as string[])
           : [],
+        conversation_summary: (p.conversation_summary as string | null) ?? null,
+        ai_intake_summary: (p.ai_intake_summary as string | null) ?? null,
+        cooking_mode: (p.cooking_mode as string | null) ?? null,
       });
     }
 
@@ -195,8 +209,57 @@ export class SupabaseAdminStore implements AdminStore {
         baselineConditions: prof?.baseline_conditions ?? [],
         confirmedLabFlags: flagsByUser.get(user.id) ?? [],
         lastUserMessageAt: lastMsgByUser.get(user.id) ?? null,
+        conversationSummary: prof?.conversation_summary ?? null,
+        aiIntakeSummary: prof?.ai_intake_summary ?? null,
+        cookingMode: prof?.cooking_mode ?? null,
       };
     });
+  }
+
+  async getUserContextForAdmin(userId: string): Promise<AdminUserRow | null> {
+    const [userRes, profileRes, flagsRes, lastMsgRes] = await Promise.all([
+      this.supabase.from('users').select('*').eq('id', userId).maybeSingle(),
+      this.supabase
+        .from('biological_profiles')
+        .select(
+          'country, region_peru, age, current_goals, baseline_conditions, conversation_summary, ai_intake_summary, cooking_mode'
+        )
+        .eq('user_id', userId)
+        .maybeSingle(),
+      this.supabase
+        .from('user_lab_flags')
+        .select('flag_code')
+        .eq('user_id', userId)
+        .eq('confirmed_by_user', true),
+      this.supabase
+        .from('conversation_messages')
+        .select('created_at')
+        .eq('user_id', userId)
+        .eq('role', 'user')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    if (userRes.error) throw new Error(userRes.error.message);
+    if (!userRes.data) return null;
+
+    const prof = profileRes.data;
+    return {
+      user: userRes.data as UserRecord,
+      country: (prof?.country as string | null) ?? null,
+      regionPeru: (prof?.region_peru as string | null) ?? null,
+      age: typeof prof?.age === 'number' ? prof.age : null,
+      currentGoals: (prof?.current_goals as string | null) ?? null,
+      baselineConditions: Array.isArray(prof?.baseline_conditions)
+        ? (prof.baseline_conditions as string[])
+        : [],
+      confirmedLabFlags: (flagsRes.data ?? []).map((f) => String(f.flag_code)),
+      lastUserMessageAt: (lastMsgRes.data?.created_at as string | null) ?? null,
+      conversationSummary: (prof?.conversation_summary as string | null) ?? null,
+      aiIntakeSummary: (prof?.ai_intake_summary as string | null) ?? null,
+      cookingMode: (prof?.cooking_mode as string | null) ?? null,
+    };
   }
 
   async getUserById(userId: string): Promise<UserRecord | null> {
@@ -315,6 +378,7 @@ export interface AdminRoutesOptions {
   proactiveService?: ProactiveFollowupService;
   familyService?: FamilyPlanService;
   supportChatStore?: SupportChatStore;
+  llmClient?: Pick<ConversationalLlmClient, 'generateReply'>;
   adminPassword: string;
   sessionSecret: string;
   isProduction: boolean;
@@ -381,6 +445,9 @@ function enrichUserQuota(
     currentGoals: row.currentGoals,
     baselineConditions: row.baselineConditions,
     confirmedLabFlags: row.confirmedLabFlags,
+    conversationSummary: row.conversationSummary ?? null,
+    aiIntakeSummary: row.aiIntakeSummary ?? null,
+    cookingMode: row.cookingMode ?? null,
     updatedAt: row.user.updated_at,
   };
 }
@@ -858,22 +925,125 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
     }
   });
 
+  async function resolveAdminUserContext(userId: string): Promise<AdminUserRow | null> {
+    if (options.store.getUserContextForAdmin) {
+      return options.store.getUserContextForAdmin(userId);
+    }
+    const all = await options.store.listUsersWithProfiles();
+    return all.find((r) => r.user.id === userId) ?? null;
+  }
+
   app.get(
     '/api/admin/support/threads/:userId',
     async (req: FastifyRequest, reply: FastifyReply) => {
       if (!requireAdminSession(req, reply, options.sessionSecret)) return;
       if (!options.supportChatStore) {
-        return reply.code(200).send({ messages: [] });
+        return reply.code(200).send({ messages: [], context: null });
       }
       const params = req.params as { userId: string };
       try {
-        const messages = await options.supportChatStore.getThreadMessagesForAdmin(params.userId);
+        const [messages, userRow] = await Promise.all([
+          options.supportChatStore.getThreadMessagesForAdmin(params.userId),
+          resolveAdminUserContext(params.userId),
+        ]);
         await options.supportChatStore.markUserMessagesReadByAdmin(params.userId);
-        return reply.code(200).send({ messages });
+
+        const limits = {
+          basico: options.monthlyQuotaPlanBasico,
+          familiar: options.monthlyQuotaPlanFamiliar,
+          lead: options.leadMaxMessages,
+        };
+        const enriched = userRow ? enrichUserQuota(userRow, limits) : null;
+
+        return reply.code(200).send({
+          messages,
+          context: enriched
+            ? {
+                fullName: enriched.fullName,
+                status: enriched.status,
+                trafficLight: enriched.trafficLight,
+                planType: enriched.planType,
+                subscriptionStatus: enriched.subscriptionStatus,
+                inactiveDays: enriched.inactiveDays,
+                neverChatted: enriched.neverChatted,
+                currentGoals: enriched.currentGoals,
+                cookingMode: enriched.cookingMode,
+                baselineConditions: enriched.baselineConditions,
+                conversationSummary: enriched.conversationSummary,
+                aiIntakeSummary: enriched.aiIntakeSummary,
+              }
+            : null,
+        });
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Error cargando conversación.';
         return reply.code(500).send({ error: msg });
       }
+    }
+  );
+
+  // Etapa 1: Sugerencia de mensaje / respuesta con IA (borrador supervisado por el Admin)
+  const adminAiSuggestSchema = z.object({
+    mode: z.enum(['PROACTIVE', 'SUPPORT']),
+    userId: z.string().min(1, 'Selecciona un usuario'),
+    adminHint: z.string().trim().max(300).optional(),
+  });
+
+  app.post(
+    '/api/admin/ai/suggest-message',
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+
+      const parsed = adminAiSuggestSchema.safeParse(extractJsonBody(req));
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ error: parsed.error.issues[0]?.message ?? 'Solicitud de sugerencia inválida.' });
+      }
+
+      const userRow = await resolveAdminUserContext(parsed.data.userId);
+      if (!userRow) {
+        return reply.code(404).send({ error: 'Usuario no encontrado.' });
+      }
+
+      const limits = {
+        basico: options.monthlyQuotaPlanBasico,
+        familiar: options.monthlyQuotaPlanFamiliar,
+        lead: options.leadMaxMessages,
+      };
+      const enriched = enrichUserQuota(userRow, limits);
+
+      const recentSupportMessages =
+        parsed.data.mode === 'SUPPORT' && options.supportChatStore
+          ? await options.supportChatStore.getThreadMessagesForAdmin(parsed.data.userId)
+          : [];
+
+      const result = await generateAdminMessageSuggestion({
+        mode: parsed.data.mode,
+        context: {
+          fullName: enriched.fullName,
+          status: enriched.status,
+          trafficLight: enriched.trafficLight,
+          planType: enriched.planType,
+          subscriptionStatus: enriched.subscriptionStatus,
+          inactiveDays: enriched.inactiveDays,
+          neverChatted: enriched.neverChatted,
+          currentGoals: enriched.currentGoals,
+          cookingMode: enriched.cookingMode,
+          baselineConditions: enriched.baselineConditions,
+          conversationSummary: enriched.conversationSummary,
+          aiIntakeSummary: enriched.aiIntakeSummary,
+        },
+        recentSupportMessages,
+        adminHint: parsed.data.adminHint,
+        llmClient: options.llmClient,
+      });
+
+      return reply.code(200).send({
+        ok: true,
+        suggestion: result.suggestion,
+        source: result.source,
+        summaryUsed: enriched.conversationSummary ?? enriched.aiIntakeSummary ?? null,
+      });
     }
   );
 
