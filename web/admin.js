@@ -23,6 +23,16 @@
   const sendInactiveNowBtn = document.getElementById('sendInactiveNowBtn');
   const inactivePreviewBox = document.getElementById('inactivePreviewBox');
   const adminFamilyGroupsList = document.getElementById('adminFamilyGroupsList');
+  const adminSupportUnreadBadge = document.getElementById('adminSupportUnreadBadge');
+  const refreshAdminSupportBtn = document.getElementById('refreshAdminSupportBtn');
+  const adminSupportThreads = document.getElementById('adminSupportThreads');
+  const adminSupportChatHeader = document.getElementById('adminSupportChatHeader');
+  const adminSupportMessages = document.getElementById('adminSupportMessages');
+  const adminSupportReplyForm = document.getElementById('adminSupportReplyForm');
+  const adminSupportReplyInput = document.getElementById('adminSupportReplyInput');
+  const adminSupportReplyBtn = document.getElementById('adminSupportReplyBtn');
+  let selectedSupportUserId = null;
+  let cachedSupportThreads = [];
 
   function escapeHtml(text) {
     return String(text)
@@ -117,6 +127,12 @@
         proactiveStatusBadge.className = 'badge badge-neutral';
         proactiveStatusSub.textContent = `Configura META_WA_TEMPLATE_GENERAL=biovolt_aviso_general en .env cuando Meta apruebe la plantilla.`;
       }
+    }
+
+    if (adminSupportUnreadBadge && data.counts) {
+      const unread = Number(data.counts.supportUnreadTotal || 0);
+      adminSupportUnreadBadge.textContent = `${unread} sin leer`;
+      adminSupportUnreadBadge.className = `badge ${unread > 0 ? 'badge-ROJO' : 'badge-neutral'}`;
     }
 
     return true;
@@ -277,7 +293,7 @@
   async function refreshAll() {
     const authed = await loadOverview();
     if (authed) {
-      await Promise.all([loadUsers(), loadFamilyGroups()]);
+      await Promise.all([loadUsers(), loadFamilyGroups(), loadAdminSupportThreads()]);
     }
   }
 
@@ -646,6 +662,163 @@
       showFeedback('Error de red al transferir titularidad.', true);
     } finally {
       btn.disabled = false;
+    }
+  });
+
+  async function loadAdminSupportThreads() {
+    if (!adminSupportThreads) return;
+    try {
+      const res = await fetch('/api/admin/support/threads');
+      if (!res.ok) return;
+      const { threads } = await res.json();
+      cachedSupportThreads = Array.isArray(threads) ? threads : [];
+
+      const totalUnread = cachedSupportThreads.reduce((acc, t) => acc + Number(t.unreadCount || 0), 0);
+      if (adminSupportUnreadBadge) {
+        adminSupportUnreadBadge.textContent = `${totalUnread} sin leer`;
+        adminSupportUnreadBadge.className = `badge ${totalUnread > 0 ? 'badge-ROJO' : 'badge-neutral'}`;
+      }
+
+      if (cachedSupportThreads.length === 0) {
+        adminSupportThreads.innerHTML =
+          '<div style="padding:18px; color:var(--muted); font-size:0.86rem">Sin consultas de soporte todavía.</div>';
+        return;
+      }
+
+      adminSupportThreads.innerHTML = cachedSupportThreads
+        .map((t) => {
+          const activeCls = t.userId === selectedSupportUserId ? 'is-active' : '';
+          const unreadBadge =
+            t.unreadCount > 0
+              ? `<span class="badge badge-ROJO">${t.unreadCount} nuevo(s)</span>`
+              : '<span style="font-size:0.74rem; color:var(--muted)">Leído</span>';
+          const preview =
+            t.lastMessage.length > 72 ? `${t.lastMessage.slice(0, 72)}…` : t.lastMessage;
+          const timeText = t.lastMessageAt
+            ? new Date(t.lastMessageAt).toLocaleString('es-PE', {
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : '';
+          return `
+            <button type="button" class="support-thread-btn ${activeCls}" data-support-user="${escapeHtml(t.userId)}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px">
+                <strong>${escapeHtml(t.fullName)}</strong>
+                ${unreadBadge}
+              </div>
+              <div style="font-size:0.76rem; color:var(--muted); margin-top:2px">
+                +${escapeHtml(t.phoneNumber)}${t.email ? ` · ${escapeHtml(t.email)}` : ''}
+              </div>
+              <div style="font-size:0.82rem; color:var(--ink); margin-top:5px">
+                ${t.lastSenderRole === 'ADMIN' ? '<strong>Tú:</strong> ' : ''}${escapeHtml(preview)}
+              </div>
+              <div style="font-size:0.72rem; color:var(--muted); margin-top:3px">${escapeHtml(timeText)}</div>
+            </button>
+          `;
+        })
+        .join('');
+
+      if (selectedSupportUserId) {
+        await openAdminSupportThread(selectedSupportUserId);
+      }
+    } catch {
+      // noop
+    }
+  }
+
+  async function openAdminSupportThread(userId) {
+    selectedSupportUserId = userId;
+    const thread = cachedSupportThreads.find((t) => t.userId === userId);
+    if (adminSupportChatHeader) {
+      adminSupportChatHeader.textContent = thread
+        ? `${thread.fullName} (+${thread.phoneNumber})${thread.email ? ` · ${thread.email}` : ''}`
+        : 'Conversación de soporte';
+    }
+    if (adminSupportReplyForm) adminSupportReplyForm.hidden = false;
+
+    adminSupportThreads?.querySelectorAll('.support-thread-btn').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-support-user') === userId);
+    });
+
+    try {
+      const res = await fetch(`/api/admin/support/threads/${encodeURIComponent(userId)}`);
+      if (!res.ok) return;
+      const { messages } = await res.json();
+      if (!adminSupportMessages) return;
+
+      if (!Array.isArray(messages) || messages.length === 0) {
+        adminSupportMessages.innerHTML =
+          '<div style="color:var(--muted); font-size:0.86rem">Sin mensajes en este hilo.</div>';
+        return;
+      }
+
+      adminSupportMessages.innerHTML = messages
+        .map((m) => {
+          const isAdmin = m.sender_role === 'ADMIN';
+          const cls = isAdmin ? 's-bubble s-bubble-admin' : 's-bubble s-bubble-user';
+          const who = isAdmin ? 'Tú (Soporte)' : thread?.fullName || 'Usuario';
+          const when = new Date(m.created_at).toLocaleString('es-PE', {
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          return `
+            <div class="${cls}">
+              <div>${escapeHtml(m.message)}</div>
+              <div style="font-size:0.7rem; color:var(--muted); margin-top:4px">${escapeHtml(who)} · ${escapeHtml(when)}</div>
+            </div>
+          `;
+        })
+        .join('');
+      adminSupportMessages.scrollTop = adminSupportMessages.scrollHeight;
+    } catch {
+      // noop
+    }
+  }
+
+  adminSupportThreads?.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-support-user]');
+    if (!btn) return;
+    const uid = btn.getAttribute('data-support-user');
+    if (uid) {
+      void openAdminSupportThread(uid).then(() => loadAdminSupportThreads());
+    }
+  });
+
+  refreshAdminSupportBtn?.addEventListener('click', () => void loadAdminSupportThreads());
+
+  adminSupportReplyForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!selectedSupportUserId) return;
+    const message = (adminSupportReplyInput?.value || '').trim();
+    if (!message) return;
+
+    if (adminSupportReplyBtn) adminSupportReplyBtn.disabled = true;
+    try {
+      const res = await fetch(
+        `/api/admin/support/threads/${encodeURIComponent(selectedSupportUserId)}/reply`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'No se pudo enviar la respuesta.', true);
+      } else {
+        if (adminSupportReplyInput) adminSupportReplyInput.value = '';
+        await openAdminSupportThread(selectedSupportUserId);
+        await loadAdminSupportThreads();
+        showFeedback('Respuesta enviada al perfil del usuario.', false);
+      }
+    } catch {
+      showFeedback('Error de red al responder soporte.', true);
+    } finally {
+      if (adminSupportReplyBtn) adminSupportReplyBtn.disabled = false;
     }
   });
 

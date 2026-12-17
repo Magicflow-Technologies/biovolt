@@ -168,6 +168,80 @@
         color: var(--red-ink);
         border-color: #f5c2c2;
       }
+      .support-admin-grid {
+        display: grid;
+        grid-template-columns: 310px 1fr;
+        gap: 16px;
+        align-items: stretch;
+      }
+      .support-threads-list {
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface-alt);
+        max-height: 440px;
+        overflow-y: auto;
+      }
+      .support-thread-btn {
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid var(--border);
+        padding: 12px 13px;
+        cursor: pointer;
+        font-family: inherit;
+        display: block;
+      }
+      .support-thread-btn:hover,
+      .support-thread-btn.is-active {
+        background: var(--surface);
+      }
+      .support-thread-btn.is-active {
+        border-left: 4px solid var(--primary);
+      }
+      .support-admin-chat {
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface-alt);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        min-height: 360px;
+      }
+      .support-admin-messages {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: 300px;
+        overflow-y: auto;
+        margin-bottom: 12px;
+      }
+      .s-bubble {
+        max-width: 82%;
+        padding: 9px 12px;
+        border-radius: 12px;
+        font-size: 0.88rem;
+        line-height: 1.4;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .s-bubble-user {
+        align-self: flex-start;
+        background: var(--surface);
+        border: 1px solid var(--border);
+      }
+      .s-bubble-admin {
+        align-self: flex-end;
+        background: linear-gradient(135deg, var(--pastel-cyan), var(--pastel-mint));
+        border: 1px solid #bceaf0;
+        color: var(--navy);
+      }
+      @media (max-width: 860px) {
+        .support-admin-grid {
+          grid-template-columns: 1fr;
+        }
+      }
       .btn-warn {
         background: var(--amber-bg);
         color: var(--amber-ink);
@@ -335,6 +409,55 @@
               <tbody id="usersTableBody"></tbody>
             </table>
           </div>
+
+          <article class="panel-card" style="margin-bottom: 24px">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px">
+              <div>
+                <h3 style="margin:0 0 4px">Chat de Soporte con Usuarios</h3>
+                <div style="font-size:0.84rem; color:var(--muted)">
+                  Consultas enviadas por los clientes desde su perfil <code>/app</code>. Selecciona un usuario para leer y responder.
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px">
+                <span id="adminSupportUnreadBadge" class="badge badge-neutral">0 sin leer</span>
+                <button type="button" id="refreshAdminSupportBtn" class="btn btn-ghost btn-xs">
+                  ↻ Actualizar chats
+                </button>
+              </div>
+            </div>
+
+            <div class="support-admin-grid">
+              <div id="adminSupportThreads" class="support-threads-list">
+                <div style="padding:18px; color:var(--muted); font-size:0.86rem">
+                  Sin consultas de soporte todavía.
+                </div>
+              </div>
+
+              <div class="support-admin-chat">
+                <div id="adminSupportChatHeader" style="font-weight:700; color:var(--navy); font-size:0.92rem; margin-bottom:10px">
+                  Selecciona una conversación a la izquierda
+                </div>
+                <div id="adminSupportMessages" class="support-admin-messages">
+                  <div style="color:var(--muted); font-size:0.86rem">
+                    Aquí aparecerá el historial del chat de soporte del usuario seleccionado.
+                  </div>
+                </div>
+                <form id="adminSupportReplyForm" style="display:flex; gap:8px; flex-wrap:wrap" hidden>
+                  <input
+                    id="adminSupportReplyInput"
+                    type="text"
+                    maxlength="1500"
+                    required
+                    placeholder="Escribe tu respuesta para el usuario…"
+                    style="flex:1; min-width:200px; padding:10px 12px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit; background:#fff"
+                  />
+                  <button id="adminSupportReplyBtn" type="submit" class="btn btn-primary btn-sm">
+                    Responder →
+                  </button>
+                </form>
+              </div>
+            </div>
+          </article>
 
           <article class="panel-card" style="margin-bottom: 24px">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px">

@@ -9,6 +9,7 @@ import {
   normalizePeruPhoneNumber,
   type FamilyPlanService,
 } from '../family/familyPlanService.js';
+import type { SupportChatStore } from '../support/supportChatStore.js';
 import type { WhatsAppProvider } from '../whatsapp/types.js';
 import {
   ADMIN_SESSION_COOKIE,
@@ -313,6 +314,7 @@ export interface AdminRoutesOptions {
   whatsappProvider: Pick<WhatsAppProvider, 'sendTextMessage'>;
   proactiveService?: ProactiveFollowupService;
   familyService?: FamilyPlanService;
+  supportChatStore?: SupportChatStore;
   adminPassword: string;
   sessionSecret: string;
   isProduction: boolean;
@@ -458,6 +460,15 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
       }
     }
 
+    let supportUnreadTotal = 0;
+    if (options.supportChatStore) {
+      try {
+        supportUnreadTotal = await options.supportChatStore.countTotalUnreadForAdmin();
+      } catch {
+        supportUnreadTotal = 0;
+      }
+    }
+
     return reply.code(200).send({
       counts: {
         totalUsers: rows.length,
@@ -466,6 +477,7 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
         paused,
         blockedRed,
         nearOrOverQuota,
+        supportUnreadTotal,
       },
       proactiveStatus: options.proactiveService?.getStatus() ?? {
         enabled: false,
@@ -828,6 +840,80 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'No se pudo transferir la titularidad.';
         return reply.code(400).send({ error: msg });
+      }
+    }
+  );
+
+  // Chat de Soporte desde Panel Admin (ver hilos de usuarios y responder)
+  app.get('/api/admin/support/threads', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+    if (!options.supportChatStore) {
+      return reply.code(200).send({ threads: [] });
+    }
+    try {
+      const threads = await options.supportChatStore.listThreadsForAdmin();
+      return reply.code(200).send({ threads });
+    } catch {
+      return reply.code(200).send({ threads: [] });
+    }
+  });
+
+  app.get(
+    '/api/admin/support/threads/:userId',
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+      if (!options.supportChatStore) {
+        return reply.code(200).send({ messages: [] });
+      }
+      const params = req.params as { userId: string };
+      try {
+        const messages = await options.supportChatStore.getThreadMessagesForAdmin(params.userId);
+        await options.supportChatStore.markUserMessagesReadByAdmin(params.userId);
+        return reply.code(200).send({ messages });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error cargando conversación.';
+        return reply.code(500).send({ error: msg });
+      }
+    }
+  );
+
+  const adminSupportReplySchema = z.object({
+    message: z.string().trim().min(1, 'Escribe una respuesta').max(1500),
+  });
+
+  app.post(
+    '/api/admin/support/threads/:userId/reply',
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+      if (!options.supportChatStore) {
+        return reply.code(503).send({ error: 'Chat de soporte no disponible.' });
+      }
+
+      const params = req.params as { userId: string };
+      const parsed = adminSupportReplySchema.safeParse(extractJsonBody(req));
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ error: parsed.error.issues[0]?.message ?? 'Respuesta inválida.' });
+      }
+
+      const user = await options.store.getUserById(params.userId);
+      if (!user) {
+        return reply.code(404).send({ error: 'Usuario no encontrado.' });
+      }
+
+      try {
+        const saved = await options.supportChatStore.sendAdminReply(
+          params.userId,
+          parsed.data.message
+        );
+        await options.store.logAdminAction(params.userId, 'SUPPORT_REPLY', {
+          messageId: saved.id,
+        });
+        return reply.code(201).send({ ok: true, message: saved });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'No se pudo enviar la respuesta.';
+        return reply.code(500).send({ error: msg });
       }
     }
   );

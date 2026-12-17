@@ -293,7 +293,7 @@
         }
         .mobile-bottom-nav {
           display: grid;
-          grid-template-columns: repeat(4, 1fr);
+          grid-template-columns: repeat(5, 1fr);
           position: fixed;
           left: 0;
           right: 0;
@@ -333,6 +333,61 @@
           color: var(--primary);
           background: var(--pastel-cyan);
         }
+      }
+      .support-chat-box {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 260px;
+        max-height: 430px;
+        overflow-y: auto;
+        padding: 14px;
+        border-radius: 16px;
+        background: var(--surface-alt);
+        border: 1.5px solid var(--border);
+        margin-bottom: 14px;
+      }
+      .support-msg {
+        max-width: 82%;
+        padding: 10px 13px;
+        border-radius: 14px;
+        font-size: 0.9rem;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .support-msg-user {
+        align-self: flex-end;
+        background: linear-gradient(135deg, var(--pastel-cyan), var(--pastel-mint));
+        color: var(--navy);
+        border: 1px solid #bceaf0;
+        border-bottom-right-radius: 4px;
+      }
+      .support-msg-admin {
+        align-self: flex-start;
+        background: var(--surface);
+        color: var(--ink);
+        border: 1.5px solid var(--border);
+        border-bottom-left-radius: 4px;
+      }
+      .support-msg-meta {
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .unread-dot {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #d63636;
+        color: #fff;
+        font-size: 0.7rem;
+        font-weight: 700;
+        margin-left: 4px;
       }
     </style>
   </head>
@@ -458,6 +513,9 @@
             <button type="button" class="tab-btn" data-tab="ficha">🧬 Mi Ficha</button>
             <button type="button" class="tab-btn" data-tab="capsulas">💡 Cápsulas</button>
             <button type="button" class="tab-btn" data-tab="pagos">💳 Pagos</button>
+            <button type="button" class="tab-btn" data-tab="soporte">
+              🛟 Soporte <span id="supportUnreadDesktop" class="unread-dot" hidden>0</span>
+            </button>
           </nav>
 
           <!-- SECCIÓN 1: PANEL -->
@@ -680,6 +738,48 @@
               <div id="paymentHistoryList" class="payment-history-list"></div>
             </article>
           </div>
+
+          <!-- SECCIÓN 5: CHAT DE SOPORTE CON EL EQUIPO BIOVOLT -->
+          <div id="section-soporte" class="tab-section" hidden>
+            <article class="panel-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px">
+                <div>
+                  <span class="eyebrow" style="margin-bottom:4px">Atención directa al cliente</span>
+                  <h3 style="margin:0">Chat de Soporte BioVolt</h3>
+                  <p style="margin:4px 0 0; font-size:0.86rem; color:var(--muted)">
+                    Déjanos aquí cualquier consulta sobre tu cuenta, pagos, Plan Familiar o soporte técnico. Te responderemos directamente en este chat.
+                  </p>
+                </div>
+                <button type="button" id="refreshSupportBtn" class="btn btn-ghost btn-sm">
+                  ↻ Actualizar
+                </button>
+              </div>
+
+              <div id="supportMessagesBox" class="support-chat-box">
+                <div style="color:var(--muted); font-size:0.88rem; text-align:center; padding:24px 8px">
+                  Aún no has enviado consultas de soporte. Escribe tu mensaje abajo y nuestro equipo te responderá pronto.
+                </div>
+              </div>
+
+              <div id="supportFeedback" class="alert alert-error" hidden></div>
+
+              <form id="supportChatForm" style="display:grid; gap:10px">
+                <textarea
+                  id="supportMessageInput"
+                  rows="3"
+                  maxlength="1200"
+                  required
+                  placeholder="Escribe aquí tu consulta para el equipo de soporte…"
+                  style="width:100%; padding:12px; border-radius:12px; border:1.5px solid var(--border); font-family:inherit; font-size:0.94rem; background:#fbfefd; resize:vertical"
+                ></textarea>
+                <div style="display:flex; justify-content:flex-end">
+                  <button id="supportSendBtn" type="submit" class="btn btn-primary btn-sm">
+                    Enviar consulta →
+                  </button>
+                </div>
+              </form>
+            </article>
+          </div>
         </section>
       </div>
     </main>
@@ -701,6 +801,10 @@
       <button type="button" class="mnav-btn" data-tab="pagos">
         <span class="mnav-ico">💳</span>
         <span>Pagos</span>
+      </button>
+      <button type="button" class="mnav-btn" data-tab="soporte">
+        <span class="mnav-ico">🛟</span>
+        <span>Soporte <span id="supportUnreadMobile" class="unread-dot" hidden>0</span></span>
       </button>
     </nav>
 

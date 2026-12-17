@@ -32,6 +32,7 @@ import { HttpMercadoPagoGateway } from './payments/mercadoPago.js';
 import { HttpPayPalGateway } from './payments/paypal.js';
 import { registerPaymentRoutes, SupabasePaymentStore } from './payments/paymentRoutes.js';
 import { FamilyPlanService, SupabaseFamilyPlanStore } from './family/familyPlanService.js';
+import { SupabaseSupportChatStore } from './support/supportChatStore.js';
 
 async function bootstrap(): Promise<void> {
   const env = getEnv();
@@ -127,6 +128,7 @@ async function bootstrap(): Promise<void> {
   // 7. Landing + Registro + Portal de Usuario (/app) + Panel Admin (/admin)
   const webDir = path.resolve(process.cwd(), env.WEB_DIR);
   const familyService = new FamilyPlanService(new SupabaseFamilyPlanStore(supabase));
+  const supportChatStore = new SupabaseSupportChatStore(supabase);
 
   registerWebRoutes(app, {
     webDir,
@@ -147,6 +149,7 @@ async function bootstrap(): Promise<void> {
     webDir,
     store: new SupabasePortalStore(supabase),
     familyService,
+    supportChatStore,
     appPublicUrl: env.APP_PUBLIC_URL,
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',
@@ -178,6 +181,7 @@ async function bootstrap(): Promise<void> {
     whatsappProvider: provider,
     proactiveService,
     familyService,
+    supportChatStore,
     adminPassword: env.ADMIN_PASSWORD,
     sessionSecret: env.SESSION_SECRET,
     isProduction: env.NODE_ENV === 'production',

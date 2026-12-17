@@ -21,11 +21,76 @@
   const changePhoneBtn = document.getElementById('changePhoneBtn');
   const changePhoneFeedback = document.getElementById('changePhoneFeedback');
   const upgradeStrip = document.getElementById('upgradeStrip');
+  const supportMessagesBox = document.getElementById('supportMessagesBox');
+  const supportChatForm = document.getElementById('supportChatForm');
+  const supportMessageInput = document.getElementById('supportMessageInput');
+  const supportSendBtn = document.getElementById('supportSendBtn');
+  const supportFeedback = document.getElementById('supportFeedback');
+  const refreshSupportBtn = document.getElementById('refreshSupportBtn');
+  const supportUnreadDesktop = document.getElementById('supportUnreadDesktop');
+  const supportUnreadMobile = document.getElementById('supportUnreadMobile');
 
-  const VALID_TABS = ['panel', 'ficha', 'capsulas', 'pagos'];
+  const VALID_TABS = ['panel', 'ficha', 'capsulas', 'pagos', 'soporte'];
+  let activeTabName = 'panel';
+  let supportPollTimer = null;
+
+  function setSupportUnreadBadge(count) {
+    const num = Number(count || 0);
+    [supportUnreadDesktop, supportUnreadMobile].forEach((el) => {
+      if (!el) return;
+      el.textContent = String(num);
+      el.hidden = num <= 0;
+    });
+  }
+
+  function formatDateTimeShort(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('es-PE', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  async function loadSupportMessages() {
+    if (!supportMessagesBox) return;
+    try {
+      const res = await fetch('/api/portal/support/messages');
+      if (!res.ok) return;
+      const { messages } = await res.json();
+      setSupportUnreadBadge(0);
+
+      if (!Array.isArray(messages) || messages.length === 0) {
+        supportMessagesBox.innerHTML =
+          '<div style="color:var(--muted); font-size:0.88rem; text-align:center; padding:24px 8px">Aún no has enviado consultas de soporte. Escribe tu mensaje abajo y nuestro equipo te responderá pronto.</div>';
+        return;
+      }
+
+      supportMessagesBox.innerHTML = messages
+        .map((m) => {
+          const isUser = m.sender_role === 'USER';
+          const cls = isUser ? 'support-msg support-msg-user' : 'support-msg support-msg-admin';
+          const author = isUser ? 'Tú' : 'Soporte BioVolt';
+          return `
+            <div class="${cls}">
+              <div>${escapeHtml(m.message)}</div>
+              <div class="support-msg-meta">${author} · ${escapeHtml(formatDateTimeShort(m.created_at))}</div>
+            </div>
+          `;
+        })
+        .join('');
+      supportMessagesBox.scrollTop = supportMessagesBox.scrollHeight;
+    } catch {
+      // noop
+    }
+  }
 
   function switchTab(tabName) {
     const target = VALID_TABS.includes(tabName) ? tabName : 'panel';
+    activeTabName = target;
 
     for (const id of VALID_TABS) {
       const section = document.getElementById(`section-${id}`);
@@ -41,6 +106,17 @@
       history.replaceState(null, '', `#${target}`);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (supportPollTimer) {
+      window.clearInterval(supportPollTimer);
+      supportPollTimer = null;
+    }
+    if (target === 'soporte') {
+      void loadSupportMessages();
+      supportPollTimer = window.setInterval(() => {
+        if (activeTabName === 'soporte') void loadSupportMessages();
+      }, 15000);
+    }
   }
 
   function resolveInitialTab() {
@@ -339,6 +415,7 @@
 
     renderPortalPricing(data.pricing);
     renderFamilySection(data.family);
+    setSupportUnreadBadge(data.supportUnreadCount || 0);
 
     switchTab(resolveInitialTab());
   }
@@ -571,6 +648,41 @@
       showFamilyMsg('Error de conexión al actualizar el cupo familiar.', true);
     } finally {
       if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  refreshSupportBtn?.addEventListener('click', () => void loadSupportMessages());
+
+  supportChatForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (supportFeedback) supportFeedback.hidden = true;
+    const message = (supportMessageInput?.value || '').trim();
+    if (message.length < 2) return;
+
+    if (supportSendBtn) supportSendBtn.disabled = true;
+    try {
+      const res = await fetch('/api/portal/support/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (supportFeedback) {
+          supportFeedback.textContent = data.error || 'No se pudo enviar tu consulta.';
+          supportFeedback.hidden = false;
+        }
+      } else {
+        if (supportMessageInput) supportMessageInput.value = '';
+        await loadSupportMessages();
+      }
+    } catch {
+      if (supportFeedback) {
+        supportFeedback.textContent = 'Error de conexión al enviar tu consulta.';
+        supportFeedback.hidden = false;
+      }
+    } finally {
+      if (supportSendBtn) supportSendBtn.disabled = false;
     }
   });
 

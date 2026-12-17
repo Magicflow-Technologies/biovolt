@@ -15,6 +15,7 @@ import {
   getPlansForTier,
   resolvePricingTier,
 } from '../payments/pricingTier.js';
+import type { SupportChatStore } from '../support/supportChatStore.js';
 import { buildPersonalizedCuriousFacts } from './curiousFacts.js';
 import {
   clearSessionCookie,
@@ -41,6 +42,10 @@ const assignFamilySeatSchema = z.object({
   seatNumber: z.coerce.number().int().min(2).max(6),
   memberName: z.string().trim().min(2, 'Ingresa el nombre del familiar').max(80),
   memberPhone: z.string().trim().min(9, 'Ingresa el número de WhatsApp del familiar').max(20),
+});
+
+const supportMessageSchema = z.object({
+  message: z.string().trim().min(2, 'Escribe tu consulta (mínimo 2 caracteres)').max(1200),
 });
 
 export interface PortalStatsSummary {
@@ -224,6 +229,7 @@ export interface PortalRoutesOptions {
   webDir: string;
   store: PortalStore;
   familyService?: FamilyPlanService;
+  supportChatStore?: SupportChatStore;
   appPublicUrl?: string;
   sessionSecret: string;
   isProduction: boolean;
@@ -385,6 +391,14 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
       ipCountryCode,
     });
     const pricingPlans = getPlansForTier(pricingTier);
+    let supportUnreadCount = 0;
+    if (options.supportChatStore) {
+      try {
+        supportUnreadCount = await options.supportChatStore.countUnreadForUser(user.id);
+      } catch {
+        supportUnreadCount = 0;
+      }
+    }
 
     const botDigits = options.whatsappBotNumber.replace(/\D/g, '');
 
@@ -440,6 +454,7 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
       curiousFacts,
       payments,
       family,
+      supportUnreadCount,
       pricing: {
         tier: pricingTier,
         currency: pricingTier === 'TIER1_USD' ? 'USD' : 'PEN',
@@ -540,6 +555,56 @@ export function registerPortalRoutes(app: FastifyInstance, options: PortalRoutes
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'No se pudo asignar el cupo familiar.';
       return reply.code(400).send({ error: msg });
+    }
+  });
+
+  // Chat de soporte del usuario (/app -> pestaña Soporte)
+  app.get('/api/portal/support/messages', async (req: FastifyRequest, reply: FastifyReply) => {
+    const cookieVal = getCookieFromRequest(req, USER_SESSION_COOKIE);
+    const session = verifySessionToken(cookieVal, options.sessionSecret, 'user');
+    if (!session) {
+      return reply.code(401).send({ error: 'Sesión no iniciada o expirada.' });
+    }
+    if (!options.supportChatStore) {
+      return reply.code(200).send({ messages: [] });
+    }
+
+    try {
+      const messages = await options.supportChatStore.listMessagesForUser(session.sub);
+      await options.supportChatStore.markAdminMessagesReadByUser(session.sub);
+      return reply.code(200).send({ messages });
+    } catch (err) {
+      req.log.error({ err, userId: session.sub }, 'Error cargando chat de soporte del usuario');
+      return reply.code(200).send({ messages: [] });
+    }
+  });
+
+  app.post('/api/portal/support/messages', async (req: FastifyRequest, reply: FastifyReply) => {
+    const cookieVal = getCookieFromRequest(req, USER_SESSION_COOKIE);
+    const session = verifySessionToken(cookieVal, options.sessionSecret, 'user');
+    if (!session) {
+      return reply.code(401).send({ error: 'Sesión no iniciada o expirada.' });
+    }
+    if (!options.supportChatStore) {
+      return reply.code(503).send({ error: 'Chat de soporte temporalmente no disponible.' });
+    }
+
+    const parsed = supportMessageSchema.safeParse(extractJsonBody(req));
+    if (!parsed.success) {
+      return reply
+        .code(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Mensaje inválido.' });
+    }
+
+    try {
+      const created = await options.supportChatStore.sendUserMessage(
+        session.sub,
+        parsed.data.message
+      );
+      return reply.code(201).send({ ok: true, message: created });
+    } catch (err) {
+      req.log.error({ err, userId: session.sub }, 'Error enviando mensaje de soporte');
+      return reply.code(500).send({ error: 'No pudimos enviar tu consulta. Intenta nuevamente.' });
     }
   });
 }
