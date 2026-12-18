@@ -651,6 +651,57 @@ h2 {
   border: 1px solid #a8e3ee;
 }
 
+.price-badge-promo {
+  background: linear-gradient(135deg, #ff6b35 0%, #e63946 100%);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(230, 57, 70, 0.28);
+}
+
+.price-season-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #fff3e6 0%, #ffe6e6 100%);
+  border: 1.5px solid #ffb399;
+  color: #a62614;
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  margin: 0 auto 22px;
+  box-shadow: 0 4px 14px rgba(230, 57, 70, 0.1);
+}
+
+.price-old-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+
+.price-strike {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #8c9aa4;
+  text-decoration: line-through;
+  text-decoration-color: #e63946;
+  text-decoration-thickness: 2px;
+}
+
+.price-off-pill {
+  display: inline-flex;
+  align-items: center;
+  background: #ffe9e4;
+  color: #c92a2a;
+  border: 1px solid #ffc2b4;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
 .price-kicker {
   font-size: 0.78rem;
   font-weight: 700;

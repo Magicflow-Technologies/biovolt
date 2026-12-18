@@ -96,10 +96,10 @@ function buildUnregisteredWelcomeMessage(options: {
         '• *Familiar Mensual:* $30 USD / mes (hasta 3 números independientes · $10 USD c/u).',
       ]
     : [
-        '*Planes disponibles (Mercado Pago · Tarjetas · Billeteras):*',
+        '*Planes en oferta de temporada (Mercado Pago · Tarjetas · Billeteras):*',
         `• *Básico Mensual:* ${options.planBasicoPriceLabel} (1 número · sin compromiso).`,
-        '• *Básico Trimestral (Recomendado):* S/ 75 / 3 meses (S/ 25/mes · ahorra 17 %).',
-        `• *Familiar Mensual:* ${options.planFamiliarPriceLabel}.`,
+        '• *Básico Trimestral (Recomendado):* S/ 90 / 3 meses (antes S/ 120 · S/ 30/mes · ahorra 25 %).',
+        `• *Familiar Mensual:* ${options.planFamiliarPriceLabel} (antes S/ 80).`,
       ];
 
   return [
@@ -191,7 +191,7 @@ export class AgentOrchestrator {
     const isTier1Phone = isTier1PhoneNumber(input.phoneNumber);
     const planBasicoPriceLabel = isTier1Phone
       ? '$15 USD / mes'
-      : (this.deps.config.planBasicoPriceLabel ?? 'S/ 30 al mes (~$9 USD)');
+      : (this.deps.config.planBasicoPriceLabel ?? 'S/ 35 al mes (antes S/ 40)');
     const planFamiliarPriceLabel = isTier1Phone
       ? '$30 USD / mes (hasta 3 números · $10 USD c/u)'
       : (this.deps.config.planFamiliarPriceLabel ??

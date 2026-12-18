@@ -36,7 +36,7 @@ function makeUser(overrides: Partial<UserRecord> = {}): UserRecord {
 }
 
 describe('Geopricing (LATAM PEN vs EE.UU./Canadá/Europa USD) + PayPal Orders v2', () => {
-  it('detecta correctamente EE. UU., Canadá y Europa ($15 / $42 / $30 USD) vs LATAM (S/ 30 / S/ 75 / S/ 69)', () => {
+  it('detecta correctamente EE. UU., Canadá y Europa ($15 / $42 / $30 USD) vs LATAM (S/ 35 / S/ 90 / S/ 69 con precios tachados)', () => {
     expect(resolvePricingTier({ ipCountryCode: 'US' })).toBe('TIER1_USD');
     expect(resolvePricingTier({ ipCountryCode: 'CA' })).toBe('TIER1_USD');
     expect(resolvePricingTier({ ipCountryCode: 'ES' })).toBe('TIER1_USD');
@@ -55,8 +55,17 @@ describe('Geopricing (LATAM PEN vs EE.UU./Canadá/Europa USD) + PayPal Orders v2
 
     const usdPlans = getPlansForTier('TIER1_USD');
     expect(usdPlans.find((p) => p.code === 'BASICO_MENSUAL')?.amount).toBe(15);
+    expect(usdPlans.find((p) => p.code === 'BASICO_MENSUAL')?.originalPriceDisplay ?? null).toBeNull();
     expect(usdPlans.find((p) => p.code === 'BASICO_TRIMESTRAL')?.amount).toBe(42);
     expect(usdPlans.find((p) => p.code === 'FAMILIAR_MENSUAL')?.amount).toBe(30);
+
+    const latamPlans = getPlansForTier('LATAM');
+    expect(latamPlans.find((p) => p.code === 'BASICO_MENSUAL')?.amount).toBe(35);
+    expect(latamPlans.find((p) => p.code === 'BASICO_MENSUAL')?.originalPriceDisplay).toBe('S/ 40');
+    expect(latamPlans.find((p) => p.code === 'BASICO_TRIMESTRAL')?.amount).toBe(90);
+    expect(latamPlans.find((p) => p.code === 'BASICO_TRIMESTRAL')?.originalPriceDisplay).toBe('S/ 120');
+    expect(latamPlans.find((p) => p.code === 'FAMILIAR_MENSUAL')?.amount).toBe(69);
+    expect(latamPlans.find((p) => p.code === 'FAMILIAR_MENSUAL')?.originalPriceDisplay).toBe('S/ 80');
   });
 
   it('enruta usuarios de EE. UU./Europa a PayPal USD ($42), captura con idempotencia y devuelve 503 si PayPal no está configurado', async () => {

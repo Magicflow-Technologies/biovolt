@@ -128,6 +128,19 @@
         if (el && txt) el.textContent = txt;
       };
 
+      const seasonBanner = document.getElementById('seasonPromoBanner');
+      if (seasonBanner) seasonBanner.hidden = true;
+      const basicoBadge = document.getElementById('planBasicoBadge');
+      if (basicoBadge) basicoBadge.hidden = true;
+      document.querySelectorAll('.price-old-row').forEach((el) => {
+        el.hidden = true;
+      });
+      const famBadge = document.getElementById('planFamiliarBadge');
+      if (famBadge) {
+        famBadge.classList.remove('price-badge-promo');
+        famBadge.classList.add('price-badge-soft');
+      }
+
       if (basico) {
         setText('heroPlansBtn', `Ver planes desde ${basico.priceDisplay} USD/mes`);
         setText('planBasicoPrice', basico.priceDisplay);

@@ -15,6 +15,8 @@ export interface TierPlanView {
   currency: 'PEN' | 'USD';
   amount: number;
   priceDisplay: string;
+  originalPriceDisplay?: string | null;
+  discountTag?: string | null;
   unitDisplay: string;
   subnote: string;
   savingsBadge: string | null;
@@ -210,11 +212,13 @@ export function getPlansForTier(tier: PricingTier): TierPlanView[] {
       recommended: false,
       currency: 'PEN',
       amount: PAYMENT_PLANS.BASICO_MENSUAL.amountPen,
-      priceDisplay: 'S/ 30',
-      unitDisplay: '/ mes · ~$9 USD',
-      subnote: 'Entrada sin compromiso',
-      savingsBadge: null,
-      buttonLabel: 'Pagar S/ 30',
+      priceDisplay: 'S/ 35',
+      originalPriceDisplay: 'S/ 40',
+      discountTag: '-13 % · Ahorra S/ 5',
+      unitDisplay: '/ mes · ~$10 USD',
+      subnote: 'Precio de temporada · Ahorras S/ 5 al mes',
+      savingsBadge: '🔥 Oferta de temporada · -13 %',
+      buttonLabel: 'Pagar S/ 35',
     },
     {
       code: 'BASICO_TRIMESTRAL',
@@ -226,11 +230,13 @@ export function getPlansForTier(tier: PricingTier): TierPlanView[] {
       recommended: true,
       currency: 'PEN',
       amount: PAYMENT_PLANS.BASICO_TRIMESTRAL.amountPen,
-      priceDisplay: 'S/ 75',
-      unitDisplay: '/ 3 meses · ~$22 USD',
-      subnote: 'Equivale a S/ 25 al mes',
-      savingsBadge: '⭐ Recomendado · Ahorra S/ 15 (17 %)',
-      buttonLabel: 'Pagar S/ 75 (Recomendado)',
+      priceDisplay: 'S/ 90',
+      originalPriceDisplay: 'S/ 120',
+      discountTag: '-25 % · Ahorra S/ 30',
+      unitDisplay: '/ 3 meses · ~$26 USD',
+      subnote: 'Equivale a S/ 30 al mes · Ahorras S/ 30',
+      savingsBadge: '⭐ Recomendado · -25 % (Ahorra S/ 30)',
+      buttonLabel: 'Pagar S/ 90 (Recomendado)',
     },
     {
       code: 'FAMILIAR_MENSUAL',
@@ -243,9 +249,11 @@ export function getPlansForTier(tier: PricingTier): TierPlanView[] {
       currency: 'PEN',
       amount: PAYMENT_PLANS.FAMILIAR_MENSUAL.amountPen,
       priceDisplay: 'S/ 69',
+      originalPriceDisplay: 'S/ 80',
+      discountTag: '-14 % · Ahorra S/ 11',
       unitDisplay: '/ mes · ~$19 USD',
-      subnote: 'Solo S/ 23 por persona al mes',
-      savingsBadge: 'Ahorra S/ 21/mes (23 %)',
+      subnote: 'Solo S/ 23 por persona · Ahorras S/ 11',
+      savingsBadge: '🔥 Oferta de temporada · -14 %',
       buttonLabel: 'Pagar S/ 69',
     },
   ];

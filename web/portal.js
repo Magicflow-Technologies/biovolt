@@ -451,14 +451,23 @@
       .map((plan) => {
         const featuredCls = plan.recommended ? 'price-card price-featured' : 'price-card';
         const btnCls = plan.recommended ? 'btn btn-primary btn-block mp-pay-btn' : 'btn btn-outline btn-block mp-pay-btn';
+        const badgeCls = plan.recommended
+          ? ''
+          : plan.originalPriceDisplay
+            ? 'price-badge-promo'
+            : 'price-badge-soft';
         const badgeHtml = plan.savingsBadge
-          ? `<div class="price-badge ${plan.recommended ? '' : 'price-badge-soft'}">${escapeHtml(plan.savingsBadge)}</div>`
+          ? `<div class="price-badge ${badgeCls}">${escapeHtml(plan.savingsBadge)}</div>`
+          : '';
+        const oldRowHtml = plan.originalPriceDisplay
+          ? `<div class="price-old-row"><span class="price-strike">Antes ${escapeHtml(plan.originalPriceDisplay)}</span>${plan.discountTag ? `<span class="price-off-pill">${escapeHtml(plan.discountTag)}</span>` : ''}</div>`
           : '';
         return `
           <article class="${featuredCls}" style="padding: 20px; transform: none">
             ${badgeHtml}
             <div class="price-kicker">${escapeHtml(plan.scopeLabel)}</div>
             <h4 style="margin: 0 0 6px; font-size: 1.06rem">${escapeHtml(plan.title)}</h4>
+            ${oldRowHtml}
             <div class="price-amount" style="font-size: 1.48rem">
               <strong>${escapeHtml(plan.priceDisplay)}</strong><span class="price-unit">${escapeHtml(plan.unitDisplay)}</span>
             </div>

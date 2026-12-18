@@ -176,7 +176,7 @@ describe('Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)', () => {
     expect(magicRes.headers.location).toBe('/app#pagos');
     expect(String(magicRes.headers['set-cookie'])).toContain(`${USER_SESSION_COOKIE}=`);
 
-    // 2. Usuario VERDE -> genera checkout de Básico Trimestral (S/ 75 / 90 días)
+    // 2. Usuario VERDE -> genera checkout de Básico Trimestral (S/ 90 / 90 días)
     const greenToken = signSessionToken(
       { role: 'user', sub: greenUser.id, exp: Date.now() + 60_000 },
       sessionSecret
@@ -188,7 +188,7 @@ describe('Pasarela de Pagos Mercado Pago (Checkout Pro Perú - PEN)', () => {
       payload: { planCode: 'BASICO_TRIMESTRAL' },
     });
     expect(greenCheckout.statusCode).toBe(200);
-    expect(greenCheckout.json().plan.amountPen).toBe(75);
+    expect(greenCheckout.json().plan.amountPen).toBe(90);
     expect(greenCheckout.json().plan.durationDays).toBe(90);
 
     // 3. Webhook Mercado Pago aprobado con firma válida -> activa suscripción y avisa por WhatsApp
