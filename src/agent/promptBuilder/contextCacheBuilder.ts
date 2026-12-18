@@ -148,6 +148,14 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
     );
   }
 
+  if (input.profile.onboarding_call_notes) {
+    dynamicLines.push(
+      '',
+      '### ACUERDOS DE LA LLAMADA DE BIENVENIDA (ASESORA HUMANA — RESPETAR Y DAR CONTINUIDAD)',
+      input.profile.onboarding_call_notes
+    );
+  }
+
   if (input.profile.conversation_summary) {
     dynamicLines.push(
       '',

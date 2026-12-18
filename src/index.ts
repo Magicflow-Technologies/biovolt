@@ -22,6 +22,8 @@ import { MetaCloudWhatsAppProvider } from './whatsapp/providers/metaCloudProvide
 import type { WhatsAppProvider } from './whatsapp/types.js';
 import { WhisperMemoryVoiceTranscriber } from './whatsapp/voiceTranscriber.js';
 import { registerWhatsAppWebhookRoutes } from './whatsapp/webhookHandler.js';
+import { SupabaseAdvisorStore } from './advisors/advisorStore.js';
+import { registerAdvisorRoutes } from './web/advisorRoutes.js';
 import { registerAdminRoutes, SupabaseAdminStore } from './web/adminRoutes.js';
 import { registerPortalRoutes, SupabasePortalStore } from './web/portalRoutes.js';
 import {
@@ -175,13 +177,17 @@ async function bootstrap(): Promise<void> {
     app.log
   );
 
+  const adminStore = new SupabaseAdminStore(supabase);
+  const advisorStore = new SupabaseAdvisorStore(supabase);
+
   registerAdminRoutes(app, {
     webDir,
-    store: new SupabaseAdminStore(supabase),
+    store: adminStore,
     whatsappProvider: provider,
     proactiveService,
     familyService,
     supportChatStore,
+    advisorStore,
     llmClient: deepseekClient,
     adminPassword: env.ADMIN_PASSWORD,
     sessionSecret: env.SESSION_SECRET,
@@ -189,6 +195,19 @@ async function bootstrap(): Promise<void> {
     monthlyQuotaPlanBasico: env.MONTHLY_QUOTA_PLAN_BASICO,
     monthlyQuotaPlanFamiliar: env.MONTHLY_QUOTA_PLAN_FAMILIAR,
     leadMaxMessages: env.LEAD_MAX_MESSAGES,
+  });
+
+  registerAdvisorRoutes(app, {
+    webDir,
+    advisorStore,
+    supportChatStore,
+    skillLoader,
+    llmClient: deepseekClient,
+    sessionSecret: env.SESSION_SECRET,
+    isProduction: env.NODE_ENV === 'production',
+    appPublicUrl: env.APP_PUBLIC_URL,
+    onAdvisorAudit: (targetUserId, action, details) =>
+      adminStore.logAdminAction(targetUserId, action, details),
   });
 
   // 8. Pasarelas de Pago: Mercado Pago (LATAM PEN) + PayPal Orders v2 (EE. UU./Canadá/Europa USD)

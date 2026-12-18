@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
+import type { AdvisorStore } from '../advisors/advisorStore.js';
 import type { ConversationalLlmClient } from '../agent/deepseekClient.js';
 import { generateAdminMessageSuggestion } from '../agent/proactive/adminSuggestionService.js';
 import type { ProactiveFollowupService } from '../agent/proactive/proactiveFollowupService.js';
@@ -378,6 +379,7 @@ export interface AdminRoutesOptions {
   proactiveService?: ProactiveFollowupService;
   familyService?: FamilyPlanService;
   supportChatStore?: SupportChatStore;
+  advisorStore?: AdvisorStore;
   llmClient?: Pick<ConversationalLlmClient, 'generateReply'>;
   adminPassword: string;
   sessionSecret: string;
@@ -1087,4 +1089,96 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
       }
     }
   );
+
+  // Gestión de cuentas individuales de Asesoras (SOLO Super Admin)
+  const createAdvisorSchema = z.object({
+    fullName: z.string().trim().min(2, 'Ingresa el nombre de la asesora').max(120),
+    email: z.string().trim().email('Correo electrónico inválido').max(160),
+    password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres').max(72),
+    whatsappNumber: z.string().trim().max(24).optional().nullable(),
+  });
+
+  const updateAdvisorSchema = z.object({
+    active: z.boolean().optional(),
+    fullName: z.string().trim().min(2).max(120).optional(),
+    whatsappNumber: z.string().trim().max(24).optional().nullable(),
+    newPassword: z.string().min(6, 'Mínimo 6 caracteres').max(72).optional(),
+  });
+
+  app.get('/api/admin/advisors', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+    if (!options.advisorStore) {
+      return reply.code(200).send({ advisors: [] });
+    }
+    try {
+      const advisors = await options.advisorStore.listAdvisors();
+      return reply.code(200).send({ advisors });
+    } catch {
+      return reply.code(200).send({ advisors: [] });
+    }
+  });
+
+  app.post('/api/admin/advisors', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+    if (!options.advisorStore) {
+      return reply.code(503).send({ error: 'Módulo de asesoras no disponible.' });
+    }
+
+    const parsed = createAdvisorSchema.safeParse(extractJsonBody(req));
+    if (!parsed.success) {
+      return reply
+        .code(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Datos de asesora inválidos.' });
+    }
+
+    try {
+      const created = await options.advisorStore.createAdvisor({
+        fullName: parsed.data.fullName,
+        email: parsed.data.email,
+        passwordHash: hashPassword(parsed.data.password),
+        whatsappNumber: parsed.data.whatsappNumber ?? null,
+      });
+      await options.store.logAdminAction(null, 'CREATE_ADVISOR', {
+        advisorId: created.id,
+        email: created.email,
+      });
+      return reply.code(201).send({ ok: true, advisor: created });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo crear la asesora.';
+      return reply.code(400).send({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/advisors/:id', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!requireAdminSession(req, reply, options.sessionSecret)) return;
+    if (!options.advisorStore) {
+      return reply.code(503).send({ error: 'Módulo de asesoras no disponible.' });
+    }
+
+    const params = req.params as { id: string };
+    const parsed = updateAdvisorSchema.safeParse(extractJsonBody(req));
+    if (!parsed.success) {
+      return reply
+        .code(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' });
+    }
+
+    try {
+      const updated = await options.advisorStore.updateAdvisor(params.id, {
+        active: parsed.data.active,
+        fullName: parsed.data.fullName,
+        whatsappNumber: parsed.data.whatsappNumber,
+        passwordHash: parsed.data.newPassword ? hashPassword(parsed.data.newPassword) : undefined,
+      });
+      await options.store.logAdminAction(null, 'UPDATE_ADVISOR', {
+        advisorId: updated.id,
+        active: updated.active,
+        passwordChanged: Boolean(parsed.data.newPassword),
+      });
+      return reply.code(200).send({ ok: true, advisor: updated });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo actualizar la asesora.';
+      return reply.code(400).send({ error: msg });
+    }
+  });
 }

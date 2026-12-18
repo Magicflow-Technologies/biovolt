@@ -102,6 +102,13 @@ export interface BiologicalProfileRecord {
   wakes_up_3am?: boolean | null;
   afternoon_energy_score?: number | null;
   conversation_summary?: string | null;
+  onboarding_call_status?: 'PENDIENTE' | 'NO_CONTESTO' | 'REAGENDAR' | 'COMPLETADA' | null;
+  onboarding_call_notes?: string | null;
+  onboarding_call_advisor_id?: string | null;
+  onboarding_call_advisor_name?: string | null;
+  onboarding_call_at?: string | null;
+  onboarding_speech_cache?: string | null;
+  onboarding_speech_updated_at?: string | null;
   baseline_conditions: string[];
   medications: string[];
   dietary_preferences: Record<string, unknown>;

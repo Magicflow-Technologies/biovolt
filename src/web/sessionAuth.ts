@@ -3,9 +3,12 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 export const USER_SESSION_COOKIE = 'bv_user_session';
 export const ADMIN_SESSION_COOKIE = 'bv_admin_session';
+export const ADVISOR_SESSION_COOKIE = 'bv_advisor_session';
+
+export type SessionRole = 'user' | 'admin' | 'advisor';
 
 export interface SignedSessionPayload {
-  role: 'user' | 'admin';
+  role: SessionRole;
   sub: string;
   exp: number;
 }
@@ -27,7 +30,7 @@ export function signSessionToken(payload: SignedSessionPayload, secret: string):
 export function verifySessionToken(
   token: string | undefined,
   secret: string,
-  expectedRole: 'user' | 'admin'
+  expectedRole: SessionRole
 ): SignedSessionPayload | null {
   if (!token) return null;
   const parts = token.split('.');

@@ -335,6 +335,7 @@
         <div class="nav-links">
           <a href="/">Web</a>
           <a href="/app">Portal Usuario</a>
+          <a href="/asesor">Panel Asesoras</a>
           <button id="adminLogoutBtn" type="button" class="btn btn-ghost btn-sm" hidden>
             Salir
           </button>
@@ -500,6 +501,26 @@
                 </form>
               </div>
             </div>
+          </article>
+
+          <article class="panel-card" style="margin-bottom: 24px">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px">
+              <div>
+                <h3 style="margin:0 0 4px">Equipo de Asesoras (Acceso restringido a <code>/asesor</code>)</h3>
+                <div style="font-size:0.84rem; color:var(--muted)">
+                  Crea cuentas individuales para que cada asesora vea la cola de llamadas, Speech IA, Copiloto en vivo y Chat de Soporte (sin permisos de borrar cuentas ni modificar cobros).
+                </div>
+              </div>
+              <a href="/asesor" class="btn btn-outline btn-xs">Abrir /asesor →</a>
+            </div>
+            <form id="createAdvisorForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; margin-bottom:12px">
+              <input id="newAdvisorName" type="text" required placeholder="Nombre completo *" style="padding:9px 11px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
+              <input id="newAdvisorEmail" type="email" required placeholder="Correo de acceso *" style="padding:9px 11px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
+              <input id="newAdvisorPass" type="password" required minlength="6" placeholder="Contraseña (mín. 6) *" style="padding:9px 11px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
+              <input id="newAdvisorPhone" type="text" placeholder="WhatsApp asesora (opcional)" style="padding:9px 11px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit" />
+              <button id="createAdvisorBtn" type="submit" class="btn btn-primary btn-sm">+ Crear asesora</button>
+            </form>
+            <div id="adminAdvisorsList"></div>
           </article>
 
           <article class="panel-card" style="margin-bottom: 24px">

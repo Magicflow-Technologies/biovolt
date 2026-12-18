@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BioVolt Asesoras — Cola de Llamadas, Speech y Copiloto IA</title>
+    <link rel="icon" type="image/jpeg" href="/assets/logo-biovolt.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .adv-shell {
+        padding: 20px 0 48px;
+        min-height: calc(100vh - 76px);
+      }
+      .auth-card {
+        max-width: 440px;
+        margin: 44px auto;
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 32px 28px;
+        box-shadow: var(--shadow-md);
+      }
+      .adv-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .adv-tab-btn {
+        border: 1.5px solid var(--border);
+        background: #fff;
+        color: var(--navy);
+        padding: 9px 15px;
+        border-radius: 999px;
+        font-family: inherit;
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .adv-tab-btn.is-active {
+        background: var(--navy);
+        color: #fff;
+        border-color: var(--navy);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .badge-VERDE {
+        background: var(--green-bg);
+        color: var(--green-ink);
+      }
+      .badge-AMARILLO {
+        background: var(--amber-bg);
+        color: var(--amber-ink);
+      }
+      .badge-ROJO {
+        background: var(--red-bg);
+        color: var(--red-ink);
+      }
+      .badge-neutral {
+        background: #eaf4f6;
+        color: var(--primary-dark);
+      }
+      .badge-hot {
+        background: #fff1e6;
+        color: #b44606;
+        border: 1px solid #f7cfb0;
+      }
+      .badge-vip {
+        background: #e6f9f1;
+        color: #0b6e4f;
+        border: 1px solid #b5e7d2;
+      }
+      .btn-ai {
+        background: #eef6ff;
+        color: #0e4a7c;
+        border: 1.5px solid #b8d7f5;
+        font-weight: 700;
+      }
+      .btn-ai:hover:not(:disabled) {
+        background: #dfeeff;
+      }
+      .adv-workspace {
+        display: grid;
+        grid-template-columns: 310px 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      .panel-card {
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 18px;
+        padding: 16px;
+      }
+      .queue-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .queue-controls input,
+      .queue-controls select {
+        width: 100%;
+        padding: 9px 11px;
+        border-radius: 10px;
+        border: 1.5px solid var(--border);
+        font-family: inherit;
+        font-size: 0.86rem;
+        background: #fff;
+      }
+      .queue-list {
+        max-height: 70vh;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .queue-item {
+        width: 100%;
+        text-align: left;
+        background: #fff;
+        border: 1.5px solid var(--border);
+        border-radius: 13px;
+        padding: 11px 12px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: border-color 0.12s, background 0.12s;
+      }
+      .queue-item:hover {
+        border-color: var(--primary);
+        background: #f5fcfc;
+      }
+      .queue-item.is-active {
+        border-color: var(--primary-dark);
+        background: #eaf8f8;
+      }
+      .client-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 12px;
+      }
+      .client-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 14px;
+      }
+      .chip {
+        background: #f4fafb;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 5px 9px;
+        font-size: 0.78rem;
+        color: var(--ink);
+      }
+      .chip strong {
+        color: var(--navy);
+      }
+      .call-split {
+        display: grid;
+        grid-template-columns: 1.12fr 0.88fr;
+        gap: 14px;
+        align-items: start;
+      }
+      .speech-card,
+      .copilot-card {
+        background: #fbfefd;
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+        padding: 14px;
+      }
+      .speech-text {
+        white-space: pre-line;
+        font-size: 0.9rem;
+        line-height: 1.56;
+        color: var(--navy);
+        background: #fff;
+        border: 1px solid #d9ece9;
+        border-radius: 12px;
+        padding: 13px;
+        min-height: 180px;
+        max-height: 430px;
+        overflow-y: auto;
+      }
+      .quick-obj-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .obj-btn {
+        background: #fff;
+        border: 1.5px solid #cde5e2;
+        color: var(--primary-dark);
+        border-radius: 999px;
+        padding: 5px 10px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .obj-btn:hover:not(:disabled) {
+        background: #e9f7f6;
+        border-color: var(--primary);
+      }
+      .copilot-feed {
+        max-height: 330px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .copilot-entry {
+        background: #fff;
+        border: 1.5px solid #cde5e2;
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 0.86rem;
+        line-height: 1.48;
+      }
+      .copilot-q {
+        font-size: 0.76rem;
+        font-weight: 800;
+        color: var(--muted);
+        margin-bottom: 5px;
+      }
+      .copilot-a {
+        white-space: pre-line;
+        color: var(--navy);
+      }
+      .outcome-box {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .outcome-box select,
+      .outcome-box textarea {
+        width: 100%;
+        padding: 9px 11px;
+        border-radius: 10px;
+        border: 1.5px solid var(--border);
+        font-family: inherit;
+        font-size: 0.86rem;
+        background: #fff;
+      }
+      /* Soporte */
+      .support-grid {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        gap: 14px;
+      }
+      .support-threads {
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+        background: #fff;
+        max-height: 62vh;
+        overflow-y: auto;
+      }
+      .support-thread-btn {
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid var(--border);
+        padding: 12px 13px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .support-thread-btn.is-active {
+        background: #eaf8f8;
+      }
+      .support-messages {
+        height: 300px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+        background: #f5fbfb;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        margin-bottom: 10px;
+      }
+      .s-bubble {
+        max-width: 85%;
+        padding: 9px 12px;
+        border-radius: 13px;
+        font-size: 0.86rem;
+        line-height: 1.44;
+        white-space: pre-wrap;
+      }
+      .s-bubble-user {
+        align-self: flex-start;
+        background: #fff;
+        border: 1px solid var(--border);
+      }
+      .s-bubble-admin {
+        align-self: flex-end;
+        background: #d9fdd3;
+        border: 1px solid #b5e7b0;
+      }
+      .ai-context-box {
+        background: #f2f9f8;
+        border: 1.5px solid #cde5e2;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        font-size: 0.82rem;
+      }
+      @media (max-width: 1080px) {
+        .call-split {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 860px) {
+        .adv-workspace,
+        .support-grid {
+          grid-template-columns: 1fr;
+        }
+        .queue-list {
+          max-height: 260px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="container nav-inner">
+        <a href="/asesor" class="brand">
+          <img
+            src="/assets/logo-biovolt.jpg"
+            alt="Logo oficial BioVolt"
+            class="brand-logo"
+            width="44"
+            height="44"
+          />
+          <span class="brand-text">
+            <span class="brand-name">BIOVOLT ASESORAS</span>
+            <span class="brand-tagline">Bienvenida, Cierre y Copiloto IA</span>
+          </span>
+        </a>
+        <div class="nav-links" style="display:flex; align-items:center; gap:10px">
+          <span id="advisorIdentityBadge" class="badge badge-neutral" hidden></span>
+          <button id="advisorLogoutBtn" type="button" class="btn btn-ghost btn-sm" hidden>
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="adv-shell">
+      <div class="container">
+        <!-- LOGIN ASESORA -->
+        <section id="advisorLoginView" class="auth-card" hidden>
+          <span class="pill">Acceso Equipo de Asesoras</span>
+          <h2 style="font-size: 1.55rem; margin-top: 8px">Iniciar sesión</h2>
+          <p class="form-help">
+            Ingresa con tu correo y contraseña asignados por el administrador para gestionar
+            llamadas de bienvenida y soporte.
+          </p>
+          <form id="advisorLoginForm">
+            <div class="field">
+              <label for="advisorEmail">Correo electrónico</label>
+              <input id="advisorEmail" type="email" required autocomplete="email" placeholder="asesora@biovolt.com" />
+            </div>
+            <div class="field">
+              <label for="advisorPassword">Contraseña</label>
+              <input id="advisorPassword" type="password" required autocomplete="current-password" />
+            </div>
+            <div id="advisorLoginErr" class="alert alert-error" hidden></div>
+            <button id="advisorLoginBtn" type="submit" class="btn btn-primary btn-block btn-lg">
+              Ingresar al panel de asesoras
+            </button>
+          </form>
+        </section>
+
+        <!-- PANEL PRINCIPAL ASESORA -->
+        <section id="advisorDashView" hidden>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px">
+            <div class="adv-tabs" style="margin-bottom:0">
+              <button type="button" id="tabCallsBtn" class="adv-tab-btn is-active">
+                📞 Cola de Llamadas y Copiloto IA
+              </button>
+              <button type="button" id="tabSupportBtn" class="adv-tab-btn">
+                💬 Chat de Soporte
+                <span id="advSupportBadge" class="badge badge-neutral">0</span>
+              </button>
+            </div>
+            <button id="advRefreshBtn" type="button" class="btn btn-outline btn-sm">
+              ↻ Actualizar
+            </button>
+          </div>
+
+          <div id="advFeedback" class="alert" hidden style="margin-bottom:12px"></div>
+
+          <!-- PESTAÑA 1: COLA DE LLAMADAS + SPEECH + COPILOTO -->
+          <div id="callsSection" class="adv-workspace">
+            <aside class="panel-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+                <strong style="color:var(--navy); font-size:0.95rem">Clientes por llamar</strong>
+                <span id="queueCountBadge" class="badge badge-neutral">0</span>
+              </div>
+              <div class="queue-controls">
+                <input id="queueSearch" type="search" placeholder="Buscar por nombre o WhatsApp…" />
+                <select id="queueFilter">
+                  <option value="PENDIENTES">Pendientes de cerrar llamada</option>
+                  <option value="POR_CERRAR">🔥 Por cerrar venta (Leads)</option>
+                  <option value="YA_PAGO">✅ Bienvenida VIP (Ya pagaron)</option>
+                  <option value="NO_CONTESTO">No contestó</option>
+                  <option value="REAGENDAR">Reagendar</option>
+                  <option value="COMPLETADA">Llamadas completadas</option>
+                  <option value="ALL">Todos los registros</option>
+                </select>
+              </div>
+              <div id="queueList" class="queue-list"></div>
+            </aside>
+
+            <section class="panel-card">
+              <div id="emptyClientState" style="padding:48px 16px; text-align:center; color:var(--muted)">
+                <div style="font-size:2rem; margin-bottom:8px">📞</div>
+                <strong style="color:var(--navy)">Selecciona un cliente en la cola</strong>
+                <p style="margin:6px 0 0; font-size:0.88rem">
+                  Aquí aparecerá su ficha completa, su guion personalizado listo para leer en llamada
+                  y el Copiloto IA para responder cualquier duda en vivo.
+                </p>
+              </div>
+
+              <div id="clientDetailPane" hidden>
+                <div class="client-header">
+                  <div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+                      <h2 id="cFullName" style="margin:0; font-size:1.35rem; color:var(--navy)"></h2>
+                      <span id="cCallModeBadge" class="badge"></span>
+                      <span id="cTrafficBadge" class="badge"></span>
+                    </div>
+                    <div id="cContactMeta" style="font-size:0.84rem; color:var(--muted); margin-top:4px"></div>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap">
+                    <a
+                      id="cWaCallBtn"
+                      href="#"
+                      target="_blank"
+                      rel="noopener"
+                      class="btn btn-wa btn-sm"
+                    >
+                      📞 Abrir WhatsApp para llamar
+                    </a>
+                    <button id="cCopyPayLinkBtn" type="button" class="btn btn-outline btn-sm" hidden>
+                      📋 Copiar link de pago
+                    </button>
+                  </div>
+                </div>
+
+                <div id="cProfileChips" class="client-chips"></div>
+
+                <div class="call-split">
+                  <!-- SPEECH PERSONALIZADO -->
+                  <div class="speech-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap">
+                      <div>
+                        <strong style="color:var(--navy); font-size:0.95rem">🎙️ Speech personalizado para leer</strong>
+                        <div id="speechMeta" style="font-size:0.75rem; color:var(--muted)"></div>
+                      </div>
+                      <button id="regenSpeechBtn" type="button" class="btn btn-ai btn-xs">
+                        ↻ Regenerar guion
+                      </button>
+                    </div>
+                    <div id="speechText" class="speech-text">Cargando guion personalizado…</div>
+
+                    <form id="callOutcomeForm" class="outcome-box">
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px">
+                        <strong style="font-size:0.84rem; color:var(--navy)">Resultado y nota de llamada</strong>
+                        <span id="lastCallTrace" style="font-size:0.74rem; color:var(--muted)"></span>
+                      </div>
+                      <select id="callStatusSelect">
+                        <option value="PENDIENTE">Pendiente de llamar</option>
+                        <option value="NO_CONTESTO">No contestó (volver a intentar)</option>
+                        <option value="REAGENDAR">Pidió reagendar llamada</option>
+                        <option value="COMPLETADA">✅ Llamada completada</option>
+                      </select>
+                      <textarea
+                        id="callNotesInput"
+                        rows="3"
+                        maxlength="1000"
+                        placeholder="Ej: Empezará mañana con manteca de cerdo; almuerza menú en la calle; se le envió link de pago trimestral. (El bot de WhatsApp leerá esta nota para dar continuidad)"
+                      ></textarea>
+                      <button id="saveOutcomeBtn" type="submit" class="btn btn-primary btn-sm">
+                        Guardar seguimiento de llamada
+                      </button>
+                    </form>
+                  </div>
+
+                  <!-- COPILOTO IA EN VIVO -->
+                  <div class="copilot-card">
+                    <div style="margin-bottom:8px">
+                      <strong style="color:var(--navy); font-size:0.95rem">⚡ Copiloto IA en vivo (Teleprompter)</strong>
+                      <div style="font-size:0.76rem; color:var(--muted)">
+                        Si el cliente hace una pregunta en la llamada, escríbela o toca un botón para obtener una respuesta corta lista para leer.
+                      </div>
+                    </div>
+
+                    <div id="quickObjectionsBox" class="quick-obj-grid"></div>
+
+                    <form id="copilotForm" style="display:flex; gap:6px; margin-bottom:10px">
+                      <input
+                        id="copilotQuestionInput"
+                        type="text"
+                        maxlength="600"
+                        required
+                        placeholder="Ej: Pregunta si puede tomar café o comer avena…"
+                        style="flex:1; padding:9px 11px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit; font-size:0.86rem; background:#fff"
+                      />
+                      <button id="copilotAskBtn" type="submit" class="btn btn-ai btn-sm">
+                        ⚡ Consultar
+                      </button>
+                    </form>
+
+                    <div id="copilotFeed" class="copilot-feed">
+                      <div style="color:var(--muted); font-size:0.82rem; padding:12px; background:#fff; border:1px dashed var(--border); border-radius:10px">
+                        Las respuestas en vivo para este cliente aparecerán aquí en formato corto (3–4 líneas) para leerlas sin pausas incómodas.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- PESTAÑA 2: CHAT DE SOPORTE -->
+          <div id="supportSection" class="panel-card" hidden>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px">
+              <div>
+                <h3 style="margin:0 0 3px; font-family:'Fraunces',serif; color:var(--navy)">
+                  Chat de Soporte con Clientes
+                </h3>
+                <div style="font-size:0.82rem; color:var(--muted)">
+                  Consultas enviadas desde la burbuja flotante de soporte en <code>/app</code>.
+                </div>
+              </div>
+              <button type="button" id="refreshAdvSupportBtn" class="btn btn-ghost btn-xs">
+                ↻ Actualizar chats
+              </button>
+            </div>
+
+            <div class="support-grid">
+              <div id="advSupportThreads" class="support-threads"></div>
+              <div>
+                <div id="advSupportHeader" style="font-weight:700; color:var(--navy); font-size:0.92rem; margin-bottom:8px">
+                  Selecciona una conversación a la izquierda
+                </div>
+                <div id="advSupportContextBox" class="ai-context-box" hidden></div>
+                <div id="advSupportMessages" class="support-messages">
+                  <div style="color:var(--muted); font-size:0.86rem">
+                    Aquí verás los mensajes del cliente seleccionado.
+                  </div>
+                </div>
+                <form id="advSupportReplyForm" style="display:flex; gap:8px; flex-wrap:wrap" hidden>
+                  <input
+                    id="advSupportReplyInput"
+                    type="text"
+                    maxlength="1500"
+                    required
+                    placeholder="Escribe tu respuesta para el cliente…"
+                    style="flex:1; min-width:200px; padding:10px 12px; border-radius:10px; border:1.5px solid var(--border); font-family:inherit; background:#fff"
+                  />
+                  <button id="advSupportSuggestBtn" type="button" class="btn btn-ai btn-sm">
+                    ✨ Sugerir con IA
+                  </button>
+                  <button id="advSupportReplyBtn" type="submit" class="btn btn-primary btn-sm">
+                    Responder →
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/advisor.js" defer></script>
+  </body>
+</html>

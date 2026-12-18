@@ -25,6 +25,9 @@
   const sendInactiveNowBtn = document.getElementById('sendInactiveNowBtn');
   const inactivePreviewBox = document.getElementById('inactivePreviewBox');
   const adminFamilyGroupsList = document.getElementById('adminFamilyGroupsList');
+  const createAdvisorForm = document.getElementById('createAdvisorForm');
+  const createAdvisorBtn = document.getElementById('createAdvisorBtn');
+  const adminAdvisorsList = document.getElementById('adminAdvisorsList');
   const adminSupportUnreadBadge = document.getElementById('adminSupportUnreadBadge');
   const refreshAdminSupportBtn = document.getElementById('refreshAdminSupportBtn');
   const adminSupportThreads = document.getElementById('adminSupportThreads');
@@ -349,7 +352,12 @@
   async function refreshAll() {
     const authed = await loadOverview();
     if (authed) {
-      await Promise.all([loadUsers(), loadFamilyGroups(), loadAdminSupportThreads()]);
+      await Promise.all([
+        loadUsers(),
+        loadAdvisors(),
+        loadFamilyGroups(),
+        loadAdminSupportThreads(),
+      ]);
     }
   }
 
@@ -665,6 +673,140 @@
       if (btn) btn.disabled = false;
     }
   }
+
+  async function loadAdvisors() {
+    if (!adminAdvisorsList) return;
+    try {
+      const res = await fetch('/api/admin/advisors');
+      if (!res.ok) return;
+      const { advisors } = await res.json();
+      if (!Array.isArray(advisors) || advisors.length === 0) {
+        adminAdvisorsList.innerHTML =
+          '<div class="list-item" style="color: var(--muted)">Aún no hay cuentas de asesoras creadas. Usa el formulario de arriba para crear la primera.</div>';
+        return;
+      }
+      adminAdvisorsList.innerHTML = advisors
+        .map((a) => {
+          const lastLogin = a.lastLoginAt
+            ? `Último ingreso: ${new Date(a.lastLoginAt).toLocaleString('es-PE', {
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}`
+            : 'Sin ingresos todavía';
+          return `
+            <div class="list-item" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px">
+              <div>
+                <strong>${escapeHtml(a.fullName)}</strong>
+                <span class="badge ${a.active ? 'badge-VERDE' : 'badge-ROJO'}" style="margin-left:6px">${a.active ? 'Activa' : 'Desactivada'}</span>
+                <div style="font-size:0.8rem; color:var(--muted); margin-top:2px">
+                  ${escapeHtml(a.email)}${a.whatsappNumber ? ` · WA: ${escapeHtml(a.whatsappNumber)}` : ''} · ${escapeHtml(lastLogin)}
+                </div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap">
+                <button type="button" class="btn btn-ghost btn-xs advisor-toggle-btn" data-adv-id="${escapeHtml(a.id)}" data-adv-active="${a.active ? '1' : '0'}">
+                  ${a.active ? 'Desactivar' : 'Activar'}
+                </button>
+                <button type="button" class="btn btn-ghost btn-xs advisor-pass-btn" data-adv-id="${escapeHtml(a.id)}" data-adv-name="${escapeHtml(a.fullName)}">
+                  🔑 Cambiar clave
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    } catch {
+      // noop
+    }
+  }
+
+  createAdvisorForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const fullName = document.getElementById('newAdvisorName')?.value.trim() || '';
+    const email = document.getElementById('newAdvisorEmail')?.value.trim() || '';
+    const password = document.getElementById('newAdvisorPass')?.value || '';
+    const whatsappNumber = document.getElementById('newAdvisorPhone')?.value.trim() || '';
+    if (!fullName || !email || password.length < 6) return;
+
+    if (createAdvisorBtn) createAdvisorBtn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/advisors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName, email, password, whatsappNumber: whatsappNumber || null }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'No se pudo crear la cuenta de asesora.', true);
+      } else {
+        createAdvisorForm.reset();
+        showFeedback(`Asesora ${data.advisor.fullName} creada. Ya puede ingresar en /asesor.`, false);
+        await loadAdvisors();
+      }
+    } catch {
+      showFeedback('Error de red al crear asesora.', true);
+    } finally {
+      if (createAdvisorBtn) createAdvisorBtn.disabled = false;
+    }
+  });
+
+  adminAdvisorsList?.addEventListener('click', async (event) => {
+    const toggleBtn = event.target.closest('button.advisor-toggle-btn');
+    if (toggleBtn) {
+      const id = toggleBtn.getAttribute('data-adv-id');
+      const currentlyActive = toggleBtn.getAttribute('data-adv-active') === '1';
+      toggleBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/admin/advisors/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ active: !currentlyActive }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback(data.error || 'No se pudo actualizar estado.', true);
+        } else {
+          showFeedback(
+            `Cuenta de asesora ${currentlyActive ? 'desactivada (sesión revocada)' : 'activada'}.`,
+            false
+          );
+          await loadAdvisors();
+        }
+      } finally {
+        toggleBtn.disabled = false;
+      }
+      return;
+    }
+
+    const passBtn = event.target.closest('button.advisor-pass-btn');
+    if (passBtn) {
+      const id = passBtn.getAttribute('data-adv-id');
+      const name = passBtn.getAttribute('data-adv-name') || 'esta asesora';
+      const newPassword = prompt(`Nueva contraseña para ${name} (mínimo 6 caracteres):`);
+      if (!newPassword) return;
+      if (newPassword.length < 6) {
+        showFeedback('La contraseña debe tener al menos 6 caracteres.', true);
+        return;
+      }
+      passBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/admin/advisors/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ newPassword }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback(data.error || 'No se pudo cambiar la contraseña.', true);
+        } else {
+          showFeedback(`Contraseña actualizada para ${name}.`, false);
+        }
+      } finally {
+        passBtn.disabled = false;
+      }
+    }
+  });
 
   async function loadFamilyGroups() {
     if (!adminFamilyGroupsList) return;
