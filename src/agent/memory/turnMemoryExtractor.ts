@@ -3,9 +3,23 @@ import type {
   BiologicalProfileRecord,
   CookingMode,
   DietIntensity,
+  LearningConceptId,
   ProfileMetricsAndMemoryPatch,
 } from '../../db/types.js';
 import type { JsonClassifierClient } from '../router/semanticRouter.js';
+import {
+  detectExplainedConceptsFromReply,
+  mergeLearningChecklist,
+} from './learningChecklist.js';
+
+const learningConceptEnum = z.enum([
+  'receta_suero',
+  'grasas_reales_vs_malas',
+  'cero_cena_y_caldo_7pm',
+  'falsa_hambre_adiccion_carbos',
+  'alimentos_falsamente_saludables',
+  'logistica_almuerzo',
+]);
 
 const memoryExtractionSchema = z.object({
   weight_kg: z.number().gt(1).lt(350).nullable().optional(),
@@ -17,6 +31,7 @@ const memoryExtractionSchema = z.object({
   wakes_up_3am: z.boolean().nullable().optional(),
   afternoon_energy_score: z.number().int().min(1).max(5).nullable().optional(),
   conversation_summary: z.string().trim().max(750).nullable().optional(),
+  newly_explained_concepts: z.array(learningConceptEnum).max(6).nullable().optional(),
 });
 
 const MEMORY_EXTRACTOR_SYSTEM_PROMPT = `Eres un extractor silencioso de memoria conversacional y métricas de seguimiento para un acompañante nutricional.
@@ -31,7 +46,8 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
   "sleep_quality_score": 1..5 | null,
   "wakes_up_3am": boolean | null,
   "afternoon_energy_score": 1..5 | null,
-  "conversation_summary": string
+  "conversation_summary": string,
+  "newly_explained_concepts": ("receta_suero" | "grasas_reales_vs_malas" | "cero_cena_y_caldo_7pm" | "falsa_hambre_adiccion_carbos" | "alimentos_falsamente_saludables" | "logistica_almuerzo")[]
 }
 
 REGLAS ESTRICTAS:
@@ -39,7 +55,14 @@ REGLAS ESTRICTAS:
 2. waist_reference acepta medidas aproximadas como "4 cuartas", "4.5 palmas", "talla 34", "94 cm".
 3. cooking_mode: usa "OLLA_FAMILIAR" si comparte cocina/olla en casa con su familia, "COCINA_SEPARADA" si vive solo o prepara sus comidas aparte, y "MENU_CALLE" si almuerza casi siempre menú en la calle/restaurante.
 4. NUNCA incluyas diagnósticos médicos ni valores de laboratorio crudos en conversation_summary.
-5. En conversation_summary redacta un resumen acumulativo conciso (máx. 450 caracteres) integrando lo anterior + lo nuevo: nivel elegido, modo de cocina, insumos pendientes, comidas de los próximos 2 días ya confirmadas (desayuno/almuerzo/cena) y exactamente en qué punto quedó el hilo para retomarlo mañana.`;
+5. En conversation_summary redacta un resumen acumulativo conciso (máx. 450 caracteres) integrando lo anterior + lo nuevo: nivel elegido, modo de cocina, insumos pendientes, comidas de los próximos 2 días ya confirmadas (desayuno/almuerzo/cena) y exactamente en qué punto quedó el hilo para retomarlo mañana.
+6. En newly_explained_concepts incluye SOLO los pilares que el ASISTENTE explicó realmente y con detalle práctico en assistant_reply de ESTE turno (NUNCA los incluyas si el asistente solo preguntó "¿quieres que te explique...?"):
+   - "receta_suero": dio la receta/proporción exacta del suero casero (agua + sal sin refinar + limón).
+   - "grasas_reales_vs_malas": distinguió grasas reales permitidas (manteca/palta/coco/oliva) de grasas malas (broaster/papas fritas/aceite vegetal/embutidos).
+   - "cero_cena_y_caldo_7pm": explicó no cenar sólido desde Día 1 + caldo limpio antes de 7 pm.
+   - "falsa_hambre_adiccion_carbos": explicó la falsa hambre/adicción a carbohidratos y tranquilidad sobre gastritis.
+   - "alimentos_falsamente_saludables": explicó por qué salen avena/frutas/verduras/yogurt/pan integral en Fase 1.
+   - "logistica_almuerzo": explicó la estrategia concreta de una sola olla o menú de calle.`;
 
 /**
  * Extractor determinista de respaldo (0 tokens): captura peso, cintura aproximada y nivel
@@ -124,6 +147,7 @@ export async function extractTurnMemoryUpdate(
   }
 ): Promise<ProfileMetricsAndMemoryPatch> {
   const deterministic = extractDeterministicMetrics(input.userMessage);
+  const deterministicExplained = detectExplainedConceptsFromReply(input.assistantReply);
 
   const payload = JSON.stringify({
     previous_summary: input.profile.conversation_summary ?? '',
@@ -134,6 +158,9 @@ export async function extractTurnMemoryUpdate(
       work_routine: input.profile.work_routine ?? null,
       cooking_mode: input.profile.cooking_mode ?? null,
     },
+    already_explained_concepts: Object.entries(input.profile.learning_checklist ?? {})
+      .filter(([, entry]) => entry?.status === 'EXPLICADO')
+      .map(([id]) => id),
     user_message: input.userMessage,
     assistant_reply: input.assistantReply,
   });
@@ -141,6 +168,13 @@ export async function extractTurnMemoryUpdate(
   try {
     const raw = await llmClient.classifyJson(MEMORY_EXTRACTOR_SYSTEM_PROMPT, payload);
     const parsed = memoryExtractionSchema.parse(JSON.parse(raw));
+    const mergedConceptIds: LearningConceptId[] = Array.from(
+      new Set([...(parsed.newly_explained_concepts ?? []), ...deterministicExplained])
+    );
+    const mergedChecklist = mergeLearningChecklist(
+      input.profile.learning_checklist,
+      mergedConceptIds
+    );
 
     return {
       weight_kg: parsed.weight_kg ?? deterministic.weight_kg ?? undefined,
@@ -152,8 +186,16 @@ export async function extractTurnMemoryUpdate(
       wakes_up_3am: parsed.wakes_up_3am ?? undefined,
       afternoon_energy_score: parsed.afternoon_energy_score ?? undefined,
       conversation_summary: parsed.conversation_summary ?? undefined,
+      learning_checklist: mergedChecklist ?? undefined,
     };
   } catch {
-    return deterministic;
+    const fallbackChecklist = mergeLearningChecklist(
+      input.profile.learning_checklist,
+      deterministicExplained
+    );
+    return {
+      ...deterministic,
+      ...(fallbackChecklist ? { learning_checklist: fallbackChecklist } : {}),
+    };
   }
 }

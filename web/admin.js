@@ -81,6 +81,30 @@
       .filter(Boolean)
       .join(' · ');
 
+    const lp = ctx.learningProgress;
+    const learningHtml =
+      lp && Array.isArray(lp.items)
+        ? `
+      <div style="margin-top:8px">
+        <div style="font-size:0.76rem; font-weight:700; color:var(--navy); margin-bottom:4px">
+          Conceptos dominados: ${lp.explainedCount} / ${lp.applicableCount}
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px">
+          ${lp.items
+            .map((it) => {
+              if (it.status === 'EXPLICADO') {
+                return `<span class="badge badge-VERDE">✓ ${escapeHtml(it.shortLabel)}</span>`;
+              }
+              if (it.status === 'NO_APLICA') {
+                return `<span class="badge badge-neutral" style="opacity:0.65">— ${escapeHtml(it.shortLabel)}</span>`;
+              }
+              return `<span class="badge badge-AMARILLO">⏳ ${escapeHtml(it.shortLabel)}</span>`;
+            })
+            .join('')}
+        </div>
+      </div>`
+        : '';
+
     containerEl.hidden = false;
     containerEl.innerHTML = `
       <div class="ai-context-meta">
@@ -92,7 +116,8 @@
       ${metaExtras ? `<div style="font-size:0.78rem; color:var(--muted); margin-bottom:4px">${escapeHtml(metaExtras)}</div>` : ''}
       <div style="font-size:0.78rem; font-weight:700; color:var(--navy)">${escapeHtml(summaryTitle)}</div>
       <div class="ai-context-summary">${escapeHtml(summaryBody)}</div>
-      <div style="font-size:0.72rem; color:var(--muted); margin-top:4px">
+      ${learningHtml}
+      <div style="font-size:0.72rem; color:var(--muted); margin-top:6px">
         Solo resumen operativo (sin historial crudo de WhatsApp ni valores de laboratorio).
       </div>
     `;

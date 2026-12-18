@@ -310,9 +310,28 @@
       ],
     ];
     if (cProfileChips) {
-      cProfileChips.innerHTML = chips
-        .map(([k, v]) => `<div class="chip"><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</div>`)
-        .join('');
+      const lp = client.learningProgress;
+      const lpHtml =
+        lp && Array.isArray(lp.items)
+          ? `<div class="chip" style="width:100%; display:flex; align-items:center; flex-wrap:wrap; gap:5px">
+              <strong>Aprendizaje (${lp.explainedCount}/${lp.applicableCount}):</strong>
+              ${lp.items
+                .map((it) => {
+                  if (it.status === 'EXPLICADO') {
+                    return `<span class="badge badge-VERDE">✓ ${escapeHtml(it.shortLabel)}</span>`;
+                  }
+                  if (it.status === 'NO_APLICA') {
+                    return `<span class="badge badge-neutral" style="opacity:0.6">— ${escapeHtml(it.shortLabel)}</span>`;
+                  }
+                  return `<span class="badge badge-AMARILLO">⏳ ${escapeHtml(it.shortLabel)}</span>`;
+                })
+                .join('')}
+            </div>`
+          : '';
+      cProfileChips.innerHTML =
+        chips
+          .map(([k, v]) => `<div class="chip"><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</div>`)
+          .join('') + lpHtml;
     }
 
     if (callStatusSelect) callStatusSelect.value = client.onboardingCallStatus || 'PENDIENTE';
@@ -504,6 +523,22 @@
     }
     const summary =
       ctx.conversationSummary || ctx.aiIntakeSummary || 'Sin resumen de seguimiento aún.';
+    const lp = ctx.learningProgress;
+    const lpRow =
+      lp && Array.isArray(lp.items)
+        ? `<div style="margin-top:6px; display:flex; gap:4px; flex-wrap:wrap; align-items:center">
+            <strong style="color:var(--navy); font-size:0.76rem">Dominado (${lp.explainedCount}/${lp.applicableCount}):</strong>
+            ${lp.items
+              .map((it) =>
+                it.status === 'EXPLICADO'
+                  ? `<span class="badge badge-VERDE">✓ ${escapeHtml(it.shortLabel)}</span>`
+                  : it.status === 'NO_APLICA'
+                    ? `<span class="badge badge-neutral" style="opacity:0.6">— ${escapeHtml(it.shortLabel)}</span>`
+                    : `<span class="badge badge-AMARILLO">⏳ ${escapeHtml(it.shortLabel)}</span>`
+              )
+              .join('')}
+          </div>`
+        : '';
     advSupportContextBox.hidden = false;
     advSupportContextBox.innerHTML = `
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:5px">
@@ -512,6 +547,7 @@
         <span class="badge badge-neutral">${escapeHtml(ctx.planType)} · ${escapeHtml(ctx.subscriptionStatus)}</span>
       </div>
       <strong style="color:var(--navy)">Último resumen:</strong> ${escapeHtml(summary)}
+      ${lpRow}
     `;
   }
 

@@ -431,6 +431,7 @@ export function registerAdvisorRoutes(app: FastifyInstance, options: AdvisorRout
                 baselineConditions: client.baselineConditions,
                 conversationSummary: client.conversationSummary,
                 aiIntakeSummary: client.aiIntakeSummary,
+                learningProgress: client.learningProgress ?? null,
               }
             : null,
         });

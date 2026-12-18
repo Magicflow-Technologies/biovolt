@@ -73,6 +73,23 @@ export interface PendingProfileConfirmation {
   proposed_at: string;
 }
 
+export type LearningConceptId =
+  | 'receta_suero'
+  | 'grasas_reales_vs_malas'
+  | 'cero_cena_y_caldo_7pm'
+  | 'falsa_hambre_adiccion_carbos'
+  | 'alimentos_falsamente_saludables'
+  | 'logistica_almuerzo';
+
+export type LearningConceptStatus = 'PENDIENTE' | 'EXPLICADO' | 'NO_APLICA';
+
+export interface LearningConceptEntry {
+  status: LearningConceptStatus;
+  explained_at?: string | null;
+}
+
+export type LearningChecklistMap = Partial<Record<LearningConceptId, LearningConceptEntry>>;
+
 export interface BiologicalProfileRecord {
   id: string;
   user_id: string;
@@ -109,6 +126,7 @@ export interface BiologicalProfileRecord {
   onboarding_call_at?: string | null;
   onboarding_speech_cache?: string | null;
   onboarding_speech_updated_at?: string | null;
+  learning_checklist?: LearningChecklistMap | null;
   baseline_conditions: string[];
   medications: string[];
   dietary_preferences: Record<string, unknown>;
@@ -128,6 +146,7 @@ export interface ProfileMetricsAndMemoryPatch {
   wakes_up_3am?: boolean | null;
   afternoon_energy_score?: number | null;
   conversation_summary?: string | null;
+  learning_checklist?: LearningChecklistMap | null;
 }
 
 export interface UserMetricsHistoryRecord {

@@ -137,6 +137,9 @@ export class SupabaseProfileRepository implements ProfileRepository {
     if (patch.conversation_summary !== undefined && patch.conversation_summary !== null && patch.conversation_summary.trim()) {
       updateFields.conversation_summary = patch.conversation_summary.trim().slice(0, 800);
     }
+    if (patch.learning_checklist !== undefined && patch.learning_checklist !== null) {
+      updateFields.learning_checklist = patch.learning_checklist;
+    }
 
     if (Object.keys(updateFields).length === 0) {
       return this.getOrCreateByUserId(userId);

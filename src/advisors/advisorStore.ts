@@ -1,3 +1,7 @@
+import {
+  resolveEffectiveChecklist,
+  type LearningProgressSummary,
+} from '../agent/memory/learningChecklist.js';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type {
   AvailableCookingTime,
@@ -5,6 +9,7 @@ import type {
   BreakfastHabit,
   CookingMode,
   DailyWaterIntake,
+  LearningChecklistMap,
   PeruRegion,
   PreferredCookingFat,
   PriorDietExperience,
@@ -75,6 +80,7 @@ export interface AdvisorQueueClient {
   medications: string[];
   aiIntakeSummary: string | null;
   conversationSummary: string | null;
+  learningProgress?: LearningProgressSummary;
   // Estado y trazabilidad de llamada
   onboardingCallStatus: OnboardingCallStatus;
   onboardingCallNotes: string | null;
@@ -185,6 +191,13 @@ function mapQueueRow(
     medications: Array.isArray(prof?.medications) ? (prof.medications as string[]) : [],
     aiIntakeSummary: (prof?.ai_intake_summary as string | null) ?? null,
     conversationSummary: (prof?.conversation_summary as string | null) ?? null,
+    learningProgress: resolveEffectiveChecklist({
+      rawChecklist: (prof?.learning_checklist as LearningChecklistMap | null) ?? null,
+      baselineConditions: Array.isArray(prof?.baseline_conditions)
+        ? (prof.baseline_conditions as string[])
+        : [],
+      trafficLight: user.traffic_light,
+    }),
     onboardingCallStatus: normalizeCallStatus(prof?.onboarding_call_status),
     onboardingCallNotes: (prof?.onboarding_call_notes as string | null) ?? null,
     onboardingCallAdvisorName: (prof?.onboarding_call_advisor_name as string | null) ?? null,

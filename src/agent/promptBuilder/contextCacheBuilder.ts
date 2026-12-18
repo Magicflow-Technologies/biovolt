@@ -10,6 +10,10 @@ import type {
 } from '../../db/types.js';
 import type { ClinicalGuardrailEvaluation } from '../guardrails/clinicalGuardrails.js';
 import type { SkillLoader } from '../loader/skillLoader.js';
+import {
+  formatChecklistForPrompt,
+  resolveEffectiveChecklist,
+} from '../memory/learningChecklist.js';
 
 export interface LlmChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -165,6 +169,19 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
       input.profile.conversation_summary
     );
   }
+
+  const effectiveTraffic = input.guardrails.forcedTrafficLight ?? input.user.traffic_light;
+  const learningSummary = resolveEffectiveChecklist({
+    rawChecklist: input.profile.learning_checklist,
+    baselineConditions: input.profile.baseline_conditions,
+    labFlags: input.labFlags,
+    trafficLight: effectiveTraffic,
+  });
+  dynamicLines.push(
+    '',
+    '### CHECKLIST DE CONCEPTOS DOMINADOS POR EL USUARIO (NO REPETIR LO EXPLICADO; OFRECER PENDIENTES SIN INSISTIR)',
+    formatChecklistForPrompt(learningSummary)
+  );
 
   if (input.profile.pending_profile_confirmations.length > 0) {
     const pendingSummary = input.profile.pending_profile_confirmations

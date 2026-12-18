@@ -5,9 +5,19 @@ import { z } from 'zod';
 import type { AppSupabaseClient } from '../db/supabaseClient.js';
 import type { AdvisorStore } from '../advisors/advisorStore.js';
 import type { ConversationalLlmClient } from '../agent/deepseekClient.js';
+import {
+  resolveEffectiveChecklist,
+  type LearningProgressSummary,
+} from '../agent/memory/learningChecklist.js';
 import { generateAdminMessageSuggestion } from '../agent/proactive/adminSuggestionService.js';
 import type { ProactiveFollowupService } from '../agent/proactive/proactiveFollowupService.js';
-import type { PlanType, TrafficLight, UserRecord, UserStatus } from '../db/types.js';
+import type {
+  LearningChecklistMap,
+  PlanType,
+  TrafficLight,
+  UserRecord,
+  UserStatus,
+} from '../db/types.js';
 import {
   normalizePeruPhoneNumber,
   type FamilyPlanService,
@@ -80,6 +90,7 @@ export interface AdminUserRow {
   conversationSummary?: string | null;
   aiIntakeSummary?: string | null;
   cookingMode?: string | null;
+  learningChecklist?: LearningChecklistMap | null;
 }
 
 export interface AdminOverviewData {
@@ -135,7 +146,7 @@ export class SupabaseAdminStore implements AdminStore {
       this.supabase
         .from('biological_profiles')
         .select(
-          'user_id, country, region_peru, age, current_goals, baseline_conditions, conversation_summary, ai_intake_summary, cooking_mode'
+          'user_id, country, region_peru, age, current_goals, baseline_conditions, conversation_summary, ai_intake_summary, cooking_mode, learning_checklist'
         ),
       this.supabase
         .from('user_lab_flags')
@@ -165,6 +176,7 @@ export class SupabaseAdminStore implements AdminStore {
         conversation_summary: string | null;
         ai_intake_summary: string | null;
         cooking_mode: string | null;
+        learning_checklist: LearningChecklistMap | null;
       }
     >();
 
@@ -180,6 +192,7 @@ export class SupabaseAdminStore implements AdminStore {
         conversation_summary: (p.conversation_summary as string | null) ?? null,
         ai_intake_summary: (p.ai_intake_summary as string | null) ?? null,
         cooking_mode: (p.cooking_mode as string | null) ?? null,
+        learning_checklist: (p.learning_checklist as LearningChecklistMap | null) ?? null,
       });
     }
 
@@ -213,6 +226,7 @@ export class SupabaseAdminStore implements AdminStore {
         conversationSummary: prof?.conversation_summary ?? null,
         aiIntakeSummary: prof?.ai_intake_summary ?? null,
         cookingMode: prof?.cooking_mode ?? null,
+        learningChecklist: prof?.learning_checklist ?? null,
       };
     });
   }
@@ -223,7 +237,7 @@ export class SupabaseAdminStore implements AdminStore {
       this.supabase
         .from('biological_profiles')
         .select(
-          'country, region_peru, age, current_goals, baseline_conditions, conversation_summary, ai_intake_summary, cooking_mode'
+          'country, region_peru, age, current_goals, baseline_conditions, conversation_summary, ai_intake_summary, cooking_mode, learning_checklist'
         )
         .eq('user_id', userId)
         .maybeSingle(),
@@ -260,6 +274,7 @@ export class SupabaseAdminStore implements AdminStore {
       conversationSummary: (prof?.conversation_summary as string | null) ?? null,
       aiIntakeSummary: (prof?.ai_intake_summary as string | null) ?? null,
       cookingMode: (prof?.cooking_mode as string | null) ?? null,
+      learningChecklist: (prof?.learning_checklist as LearningChecklistMap | null) ?? null,
     };
   }
 
@@ -450,6 +465,12 @@ function enrichUserQuota(
     conversationSummary: row.conversationSummary ?? null,
     aiIntakeSummary: row.aiIntakeSummary ?? null,
     cookingMode: row.cookingMode ?? null,
+    learningProgress: resolveEffectiveChecklist({
+      rawChecklist: row.learningChecklist ?? null,
+      baselineConditions: row.baselineConditions,
+      labFlags: row.confirmedLabFlags,
+      trafficLight: row.user.traffic_light,
+    }) as LearningProgressSummary,
     updatedAt: row.user.updated_at,
   };
 }
@@ -973,6 +994,7 @@ export function registerAdminRoutes(app: FastifyInstance, options: AdminRoutesOp
                 baselineConditions: enriched.baselineConditions,
                 conversationSummary: enriched.conversationSummary,
                 aiIntakeSummary: enriched.aiIntakeSummary,
+                learningProgress: enriched.learningProgress,
               }
             : null,
         });
