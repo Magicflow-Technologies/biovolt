@@ -97,7 +97,7 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
     }`,
     `- Consumo actual de agua sola: ${
       input.profile.daily_water_intake ?? 'No registrado'
-    } (PROHIBIDO recetar "2–3 L de agua sola"; en BioVolt se hidrata con Suero Base casero según sed, salvo candado HTA/renal) · Comidas al día: ${
+    } (PROHIBIDO recetar "2–3 L de agua sola"; en Fase 1 y 2 la bebida base es Suero Base casero según sed salvo candado HTA/renal; solo en Fase 3 / Oscilación se reintegra agua sola únicamente según sed real) · Comidas al día: ${
       input.profile.meals_per_day ?? '?'
     } · Horarios habituales: ${input.profile.meal_schedule ?? 'No registrados'}`,
     `- Grasa base elegida para cocinar: ${
