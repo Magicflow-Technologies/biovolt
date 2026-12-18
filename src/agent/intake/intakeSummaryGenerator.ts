@@ -192,7 +192,7 @@ const INTAKE_SUMMARY_PROMPT = `Eres el analista interno de BioVolt. Recibes la f
 Incluye en "summary":
 1) Fase asignada: FASE_1_ESTRICTA por defecto (para bajar grasa/desinflamar/triglicéridos/ansiedad/insomnio/celulitis) o FASE_2 si ya lleva +1 mes cumpliendo bien; o BLOQUEADO_ROJO si semáforo es ROJO.
 2) Lectura física directa (talla, peso, IMC y prioridad principal).
-3) Logística exacta de desayuno, almuerzo (olla familiar/táper/menú calle), agua y horarios.
+3) Logística exacta de desayuno, almuerzo (olla familiar/táper/menú calle), hidratación y horarios (PROHIBIDO sugerir "2–3 litros de agua sola"; en BioVolt la hidratación es Suero Base casero según sed, salvo candado HTA/renal).
 4) Candados obligatorios según condiciones y campo "otros".
 5) Estrategia directa del Día 1: 1 desayuno concreto bien servido + 1 almuerzo concreto adaptado a su logística, usando SIEMPRE su grasa elegida (por defecto manteca natural de cerdo; alternativas: aceite de coco, oliva o mantequilla real) y el kit base (sal rosada, limón y palta/aguacate, respetando candados clínicos).
 Devuelve EXCLUSIVAMENTE JSON: {"summary": "..."}`;

@@ -95,7 +95,9 @@ export function buildContextCachedMessages(input: ContextBuildInput): BuiltPromp
             ? 'MENU_CALLE (almuerza menú en calle — ANTICIPAR DESAYUNO FUERTE y estrategia de doble sopa/huevos+palta)'
             : 'No registrado'
     }`,
-    `- Agua al día: ${input.profile.daily_water_intake ?? 'No registrado'} · Comidas al día: ${
+    `- Consumo actual de agua sola: ${
+      input.profile.daily_water_intake ?? 'No registrado'
+    } (PROHIBIDO recetar "2–3 L de agua sola"; en BioVolt se hidrata con Suero Base casero según sed, salvo candado HTA/renal) · Comidas al día: ${
       input.profile.meals_per_day ?? '?'
     } · Horarios habituales: ${input.profile.meal_schedule ?? 'No registrados'}`,
     `- Grasa base elegida para cocinar: ${

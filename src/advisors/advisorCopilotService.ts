@@ -204,7 +204,12 @@ export async function generateOnboardingCallSpeech(input: {
 
     const knowledgeBlock = skillLoader
       ? skillLoader.getStaticPromptBundle(
-          ['00-embudo-cierre', '01-linea-base', '03-alimentacion-alta-densidad'],
+          [
+            '00-embudo-cierre',
+            '01-linea-base',
+            '02-equilibrio-hidroelectrolitico',
+            '03-alimentacion-alta-densidad',
+          ],
           [],
           { includeInternationalAdaptation: isForeign }
         ).staticSystemContent
@@ -296,6 +301,7 @@ export async function answerLiveCallQuestion(input: {
             [
               '00-embudo-cierre',
               '01-linea-base',
+              '02-equilibrio-hidroelectrolitico',
               '03-alimentacion-alta-densidad',
               '09-respaldo-cientifico-y-debates',
             ],

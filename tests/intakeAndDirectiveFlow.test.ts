@@ -138,7 +138,11 @@ describe('Ficha Web Completa (3 pasos), Resumen IA y Flujo Directivo Día 1', ()
       messageText: 'Hola, ya completé mi ficha, dame mi Día 1',
       hasClinicalMedia: false,
     });
-    expect(route?.primary_skills).toEqual(['01-linea-base', '03-alimentacion-alta-densidad']);
+    expect(route?.primary_skills).toEqual([
+      '01-linea-base',
+      '02-equilibrio-hidroelectrolitico',
+      '03-alimentacion-alta-densidad',
+    ]);
 
     const loader = new SkillLoader(path.resolve(process.cwd(), 'agent'));
     await loader.loadAll();
@@ -157,5 +161,6 @@ describe('Ficha Web Completa (3 pasos), Resumen IA y Flujo Directivo Día 1', ()
     expect(built.messages[1]?.content).toContain('RESUMEN ESTRATÉGICO DE INGRESO');
     expect(built.messages[1]?.content).toContain('162 cm · 95 kg · IMC 36.2');
     expect(built.messages[1]?.content).toContain('MENU_CALLE');
+    expect(built.messages[1]?.content).toContain('PROHIBIDO recetar "2–3 L de agua sola"');
   });
 });

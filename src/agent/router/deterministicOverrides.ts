@@ -102,7 +102,7 @@ export function evaluateDeterministicOverrides(input: RoutingInput): RouteDecisi
     const hasRichWebIntake = Boolean(profile.ai_intake_summary);
     return {
       primary_skills: hasRichWebIntake
-        ? ['00-embudo-cierre', '03-alimentacion-alta-densidad']
+        ? ['00-embudo-cierre', '02-equilibrio-hidroelectrolitico', '03-alimentacion-alta-densidad']
         : ['00-embudo-cierre'],
       secondary_skills: [],
       needs_profile_update: false,
@@ -119,7 +119,7 @@ export function evaluateDeterministicOverrides(input: RoutingInput): RouteDecisi
     const hasRichWebIntake = Boolean(profile.ai_intake_summary);
     return {
       primary_skills: hasRichWebIntake
-        ? ['01-linea-base', '03-alimentacion-alta-densidad']
+        ? ['01-linea-base', '02-equilibrio-hidroelectrolitico', '03-alimentacion-alta-densidad']
         : ['01-linea-base'],
       secondary_skills: [],
       needs_profile_update: !hasRichWebIntake,
